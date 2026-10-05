@@ -1,0 +1,25 @@
+                                                                                                                                                                                                          J. Med. Chem. 2010, 53, 2719–2740 2719
+                                                                                                                                                                                                                   DOI: 10.1021/jm901137j
+
+
+
+
+                                                                                                          New Substructure Filters for Removal of Pan Assay Interference Compounds (PAINS) from Screening
+                                                                                                          Libraries and for Their Exclusion in Bioassays
+
+                                                                                                          Jonathan B. Baell*,†,‡ and Georgina A. Holloway†,‡
+                                                                                                          †
+                                                                                                           The Walter and Eliza Hall Institute of Medical Research, 1G Royal Parade, Parkville, Victoria 3052, Australia and ‡Cancer Therapeutics-CRC
+                                                                                                          P/L, 4 Research Avenue, La Trobe R&D Park, Bundoora, Victoria 3086, Australia
+
+                                                                                                          Received July 31, 2009
+
+                                                                                                                      This report describes a number of substructural features which can help to identify compounds that
+                                                                                                                      appear as frequent hitters (promiscuous compounds) in many biochemical high throughput screens. The
+                                                                                                                      compounds identified by such substructural features are not recognized by filters commonly used to
+
+
+
+
+     Downloaded via OPEN UNIV OF HONG KONG on January 23, 2019 at 16:49:26 (UTC).
+                                                                                                     
