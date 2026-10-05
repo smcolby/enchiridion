@@ -92,7 +92,8 @@
                         "medium": "medium",
                         "high": null,
                         "xhigh": "xhigh"
-                    }
+                    },
+                    "maxTokens": 65536
                 },
                 {
                     "id": "swift-qwen3.8-flash-next-iq2_xs",
@@ -109,7 +110,8 @@
                         "medium": "medium",
                         "high": null,
                         "xhigh": "xhigh"
-                    }
+                    },
+                    "maxTokens": 65536
                 }
             ]
         }
