@@ -39,6 +39,11 @@ TOKEN_RE = re.compile(r"[A-Za-z&]+")
 DOI_URL_SAFE = "!$&'()*+,;=:@%/"
 GARBLE_THRESHOLD = 0.05
 RATE_LIMIT_BACKOFF = 30.0
+# Title-token jaccard plus surname and year bonuses; confident needs margin over runner-up
+CONFIDENT_SCORE = 0.5
+CONFIDENT_MARGIN = 0.2
+STOPWORDS = {"for", "of", "and", "in", "the", "a", "on", "to", "with", "from", "by", "at"}
+SUPPLEMENTAL_RE = re.compile(r"\.s\d+$")
 
 
 class Status(StrEnum):
@@ -484,6 +489,68 @@ def _finish(manifest: dict) -> dict:
     return manifest
 
 
+def _title_tokens(title: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", title.lower())
+    return {w for w in words if w not in STOPWORDS}
+
+
+def crossref_query(query: str, rows: int = 5) -> list[dict]:
+    """Query Crossref for journal articles matching a bibliographic citation."""
+    url = (
+        f"https://api.crossref.org/works?query.bibliographic={quote(query)}"
+        f"&rows={rows}&filter=type:journal-article"
+    )
+    out = scratch_root() / "crossref.json"
+    jar = scratch_root() / "crossref.jar"
+    exit_code, code = curl_get(url, jar, out)
+    if exit_code != 0 or code != 200:
+        return []
+    return json.loads(out.read_text())["message"]["items"]
+
+
+def rank_candidates(items: list[dict], citation: str) -> list[dict]:
+    """Score Crossref items against a citation, dropping supplemental-data DOIs."""
+    citation_tokens = _title_tokens(citation)
+    surnames = {w.lower() for w in re.findall(r"[A-Z][a-z]+", citation)}
+    years = set(re.findall(r"\b(?:19|20)\d{2}\b", citation))
+    ranked: list[dict] = []
+    for item in items:
+        doi = item["DOI"]
+        if SUPPLEMENTAL_RE.search(doi):
+            continue
+        title = item.get("title", [""])[0]
+        tokens = _title_tokens(title)
+        overlap = len(tokens & citation_tokens) / len(tokens | citation_tokens) if tokens else 0.0
+        families = {a.get("family", "").lower() for a in item.get("author", [])}
+        year = (item.get("published-print") or item.get("issued") or {}).get(
+            "date-parts", [[None]]
+        )[0][0]
+        score = overlap + 0.5 * len(families & surnames) + (0.3 if str(year) in years else 0.0)
+        ranked.append(
+            {
+                "doi": doi,
+                "title": title,
+                "authors": sorted(families),
+                "year": year,
+                "score": round(score, 3),
+            }
+        )
+    ranked.sort(key=lambda c: -c["score"])
+    return ranked
+
+
+def resolve_doi(citation: str) -> dict:
+    """Resolve a citation to a DOI via Crossref with a confidence verdict."""
+    ranked = rank_candidates(crossref_query(citation), citation)
+    if not ranked:
+        return {"verdict": "NOT_FOUND", "candidates": []}
+    best = ranked[0]
+    runner_up = ranked[1]["score"] if len(ranked) > 1 else 0.0
+    if best["score"] >= CONFIDENT_SCORE and best["score"] - runner_up >= CONFIDENT_MARGIN:
+        return {"verdict": "CONFIDENT", "doi": best["doi"], "candidates": ranked}
+    return {"verdict": "AMBIGUOUS", "candidates": ranked}
+
+
 def report(manifest: dict) -> str:
     """Render the informative one-line report for a retrieval result."""
     fields = {
@@ -536,9 +603,30 @@ def main() -> None:
         "--convert", metavar="PDF", help="browser-saved PDF from the captcha handoff"
     )
     parser.add_argument(
+        "--resolve", metavar="CITATION", help="resolve a citation to a DOI via Crossref"
+    )
+    parser.add_argument("--fetch", action="store_true", help="fetch the confident resolve result")
+    parser.add_argument(
         "--delay", type=float, default=5.0, help="seconds between batch page requests"
     )
     args = parser.parse_args()
+
+    if args.resolve:
+        result = resolve_doi(args.resolve)
+        for candidate in result["candidates"]:
+            print(
+                f"{candidate['score']} {candidate['doi']} {candidate['title']} "
+                f"| {', '.join(candidate['authors'])} | {candidate['year']}"
+            )
+        if result["verdict"] != "CONFIDENT":
+            print(f"VERDICT {result['verdict']}")
+            sys.exit(2 if result["verdict"] == "AMBIGUOUS" else 3)
+        print(f"VERDICT CONFIDENT {result['doi']}")
+        if args.fetch:
+            manifest = fetch_paper(result["doi"])
+            print(report(manifest))
+            sys.exit(0 if manifest["status"] is Status.OK else 1)
+        sys.exit(0)
 
     if args.convert:
         manifest = convert_handoff(args.doi, Path(args.convert))

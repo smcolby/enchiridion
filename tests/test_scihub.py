@@ -9,6 +9,7 @@ import tempfile
 import types
 from pathlib import Path
 from unittest.mock import create_autospec
+from urllib.parse import quote
 
 import pytest
 from hypothesis import given
@@ -19,6 +20,10 @@ FIXTURES = Path(__file__).parent / "fixtures/scihub"
 DOI = "10.1021/jm901137j"
 DOMAIN = "sci-hub.ru"
 PDF_PATH = "/storage/zero/7306/d243324b68b20b1b1e20e91730f9f85e/baell2010.pdf"
+PAINS_QUERY = (
+    "New Substructure Filters for Removal of Pan Assay Interference Compounds "
+    "PAINS from Screening Libraries"
+)
 
 
 def _load_engine() -> types.ModuleType:
@@ -237,6 +242,79 @@ def test_wall_is_solved_before_pdf(private_scratch: Path, monkeypatch: pytest.Mo
     wall = manifest["attempts"][0]["wall"]
     assert wall["solved"] is True
     assert wall["number"] == 140779
+
+
+def test_ranking_prefers_recorded_target() -> None:
+    items = json.loads((FIXTURES / "crossref_pains.json").read_text())["message"]["items"]
+    citation = PAINS_QUERY
+    ranked = engine.rank_candidates(items, citation)
+    assert ranked[0]["doi"] == DOI
+    assert ranked[0]["authors"] == ["baell", "holloway"]
+
+
+def test_ranking_drops_supplemental_dois() -> None:
+    supplemental = {
+        "DOI": "10.1021/acs.jmedchem.5b00361.s001",
+        "title": ["Pan Assay Interference Compounds PAINS"],
+        "author": [{"family": "Pouliot"}],
+        "published-print": {"date-parts": [[2016]]},
+    }
+    target = {
+        "DOI": DOI,
+        "title": [PAINS_QUERY],
+        "author": [{"family": "Baell"}],
+        "published-print": {"date-parts": [[2010]]},
+    }
+    citation = "Pan Assay Interference Compounds PAINS from Screening Libraries Baell"
+    ranked = engine.rank_candidates([supplemental, target], citation)
+    assert [c["doi"] for c in ranked] == [DOI]
+
+
+def test_resolve_confident_on_recorded_response(
+    private_scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    citation = PAINS_QUERY
+    url = (
+        f"https://api.crossref.org/works?query.bibliographic={quote(citation)}"
+        "&rows=5&filter=type:journal-article"
+    )
+    responses = {url: [((FIXTURES / "crossref_pains.json").read_bytes(), 200)]}
+    monkeypatch.setattr(engine.subprocess, "run", _fake_runner(responses))
+    result = engine.resolve_doi(citation)
+    assert result["verdict"] == "CONFIDENT"
+    assert result["doi"] == DOI
+
+
+def test_resolve_ambiguous_on_close_scores(
+    private_scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    citation = "Pan Assay Interference Compounds PAINS"
+    items = [
+        {
+            "DOI": "10.1000/a",
+            "title": ["Pan Assay Interference Compounds PAINS A"],
+            "author": [{"family": "X"}],
+            "published-print": {"date-parts": [[2016]]},
+        },
+        {
+            "DOI": "10.1000/b",
+            "title": ["Pan Assay Interference Compounds PAINS B"],
+            "author": [{"family": "Y"}],
+            "published-print": {"date-parts": [[2016]]},
+        },
+    ]
+    monkeypatch.setattr(engine, "crossref_query", lambda query, rows=5: items)
+    result = engine.resolve_doi(citation)
+    assert result["verdict"] == "AMBIGUOUS"
+    assert len(result["candidates"]) == 2
+
+
+def test_resolve_not_found_on_empty_items(
+    private_scratch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(engine, "crossref_query", lambda query, rows=5: [])
+    result = engine.resolve_doi("a citation nobody published")
+    assert result["verdict"] == "NOT_FOUND"
 
 
 def test_handoff_pdf_converts_to_text(

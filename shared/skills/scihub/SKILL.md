@@ -22,15 +22,20 @@ with a `result.json` manifest.
 
 ## Resolve the DOI
 
-1. With a bare DOI, verify it against Crossref:
-   `curl -s "https://api.crossref.org/works/<doi>"` and confirm the title.
-2. With a title, authors, or citation string, query Crossref:
-   `curl -s "https://api.crossref.org/works?query.bibliographic=<title>&rows=5"`.
-3. Confirm before fetching: title similarity, author surname overlap,
-   publication year. Skip supplemental-data DOIs ending in `.s001` and thesis
-   publishers when a journal article is cited.
-4. When top candidates are ambiguous, present title, authors, and year, and
-   ask the user which one before fetching.
+1. Run the engine's resolver with the citation text:
+   `python <skill-dir>/scihub_fetch.py --resolve "<title, authors, year>"`.
+   It queries Crossref for journal articles, scores each candidate on title
+   token overlap plus author-surname and year matches, drops supplemental-data
+   DOIs, and prints ranked lines with a verdict.
+2. `VERDICT CONFIDENT <doi>` (exit 0): fetch it, either as
+   `scihub_fetch.py <doi>` or `scihub_fetch.py --resolve "<citation>" --fetch`.
+3. `VERDICT AMBIGUOUS` (exit 2): present the candidate lines (score, DOI,
+   title, authors, year) to the user and ask which one before fetching.
+4. `VERDICT NOT_FOUND` (exit 3): no journal article in Crossref matches the
+   citation; ask the user for the DOI.
+
+A known DOI is verified against Crossref (`api.crossref.org/works/<doi>`) and
+its title confirmed before fetching.
 
 ## Fetch one paper
 
