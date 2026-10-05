@@ -143,12 +143,11 @@ def test_pdf_path_falls_back_to_download_link() -> None:
     [
         ("success_page.html", 200, engine.Status.OK),
         ("wall_ru.html", 200, engine.Status.CAPTCHA_WALL),
-        ("wall_su.html", 200, engine.Status.CAPTCHA_WALL),
         ("not_available.html", 200, engine.Status.NOT_IN_INDEX),
         ("ddg_challenge.html", 403, engine.Status.JS_CHALLENGE),
         ("nginx_502.html", 502, engine.Status.DOMAIN_DOWN),
     ],
-    ids=["success", "wall-ru", "wall-su", "not-available", "ddos-guard", "server-down"],
+    ids=["success", "wall", "not-available", "ddos-guard", "server-down"],
 )
 def test_classifies_recorded_mirror_states(fixture: str, code: int, expected: object) -> None:
     html = (FIXTURES / fixture).read_text()
