@@ -24,11 +24,15 @@ review the folder fully before touching the Zenodo API. The engine needs
    `python scripts/ghost_extract.py <post-url> --out BLOG_Zenodo/<slug> --source-md <repo>/blogpost.md --repo-url <repo-url>`.
    It reads the live page, takes the title, authors, the post's DOI line,
    publish date, and the `og:description` summary, downloads the featured
-   image at original size as `00-hero-...`, pulls each embedded Plotly
+   image at original size as `10-hero-...`, pulls each embedded Plotly
    figure's JSON out of the page, renders static PNGs with kaleido as
    `NN-figM-<slug>.png` in reading order, drops the
    `*(paste ... as an HTML card)*` placeholders, inserts an image line before
-   each `**Figure N.**` caption, and writes `manifest.json`.
+   each `**Figure N.**` caption, and writes `manifest.json`. The markdown is
+   `00-post-<slug>.md`, the names are set so the markdown sorts first, the
+   record page previews the first previewable file in alphanumeric order, the
+   hero and the upload loop lead with markdown, that ordering is what makes
+   the post content the previewed file.
 3. Read `manifest.json`: figure count, hero, publish date, title, authors. A
    count mismatch between plot embeds and captions raises, fix the source
    before depositing.
@@ -40,7 +44,9 @@ review the folder fully before touching the Zenodo API. The engine needs
 5. The post's own DOI line, often `DOI: pending`, is kept verbatim in the
    extracted markdown. A Zenodo DOI badge on the repo is the
    auto-generated GitHub-release software archive, a code snapshot, a
-   complementary artifact, keep its link unchanged.
+   complementary artifact, keep its link unchanged. On the draft's Files
+   section, check the Preview column checkbox on the markdown row to set the
+   default preview explicitly, the naming and upload order already favor it.
 6. Sanity-check before any deposit: every figure referenced in the markdown
    has a file in the folder, every file in the folder is referenced, `ls -la`
    and `du -sh` the folder.

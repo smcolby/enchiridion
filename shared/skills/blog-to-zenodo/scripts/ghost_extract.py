@@ -141,7 +141,7 @@ def extract(post_url: str, out_dir: Path, source_md: Path | None, repo_url: str)
         render_plot(plot, out_dir / name)
 
     if meta["hero"]:
-        hero_name = f"00-hero-{Path(meta['hero']).stem.lower()}.jpg"
+        hero_name = f"10-hero-{Path(meta['hero']).stem.lower()}.jpg"
         download_hero(meta["hero"], out_dir / hero_name)
         lead = f"![Featured: {meta['title']}]({hero_name})\n\n"
     else:
@@ -169,7 +169,8 @@ def extract(post_url: str, out_dir: Path, source_md: Path | None, repo_url: str)
     header = (
         f"# {meta['title']}\n\n**Authors:** {meta['authors']}\n**DOI:** {meta['doi']}\n\n{lead}"
     )
-    (out_dir / f"{out_dir.name}.md").write_text(header + markdown.lstrip())
+    markdown_name = f"00-post-{out_dir.name}.md"
+    (out_dir / markdown_name).write_text(header + markdown.lstrip())
 
     manifest = {
         "post_url": post_url,
@@ -181,7 +182,7 @@ def extract(post_url: str, out_dir: Path, source_md: Path | None, repo_url: str)
         "doi_line": meta["doi"],
         "hero": hero_name,
         "figures": names,
-        "markdown": f"{out_dir.name}.md",
+        "markdown": markdown_name,
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
@@ -222,7 +223,7 @@ def main() -> None:
         f"folder: {args.out}, {len(manifest['figures'])} figures, "
         f"hero: {manifest['hero'] or 'none'}"
     )
-    print(f"markdown: {args.out}/{Path(args.out).name}.md")
+    print(f"markdown: {args.out}/{manifest['markdown']}")
 
 
 if __name__ == "__main__":
