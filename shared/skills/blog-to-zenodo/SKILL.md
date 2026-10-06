@@ -29,10 +29,11 @@ review the folder fully before touching the Zenodo API. The engine needs
    `NN-figM-<slug>.png` in reading order, drops the
    `*(paste ... as an HTML card)*` placeholders, inserts an image line before
    each `**Figure N.**` caption, names the markdown `<slug>.md` to match the
-   team's convention, and writes `manifest.json`.
-3. Read `manifest.json`: figure count, hero, publish date, title, authors. A
-   count mismatch between plot embeds and captions raises, fix the source
-   before depositing.
+   team's convention, and writes `<slug>.manifest.json` beside the folder, the
+   working record of the extraction, not part of the release folder.
+3. Read `<slug>.manifest.json` beside the folder: figure count, hero, publish
+   date, title, authors. A count mismatch between plot embeds and captions
+   raises, fix the source before depositing.
 4. Ghost figures are interactive, the markdown carries one note that these are
    static snapshots, hover, pan, and zoom live on the posted page, and the
    plots are built by the repo's figure scripts. An embedded external video,
@@ -46,8 +47,9 @@ review the folder fully before touching the Zenodo API. The engine needs
    case, for these posts it is No, Zenodo mints the version DOI, the concept
    DOI stays, the Ghost post carries the concept DOI.
 6. Sanity-check before any deposit: every figure referenced in the markdown
-   has a file in the folder, every file in the folder is referenced, `ls -la`
-   and `du -sh` the folder.
+   has a file in the folder, every file in the folder is referenced, the
+   folder is the markdown, the hero, and the figure images, published team
+   records carry no manifest, `ls -la` and `du -sh` the folder.
 7. After the deposit publishes, the minted DOI goes into the Ghost post's DOI
    line, the post stays the canonical public page.
 

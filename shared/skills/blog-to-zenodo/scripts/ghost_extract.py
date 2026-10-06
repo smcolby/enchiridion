@@ -184,7 +184,10 @@ def extract(post_url: str, out_dir: Path, source_md: Path | None, repo_url: str)
         "figures": names,
         "markdown": markdown_name,
     }
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    # The manifest is the working record, the release folder is Markdown plus
+    # images, published team records carry no manifest
+    manifest_path = out_dir.parent / f"{out_dir.name}.manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
 

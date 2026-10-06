@@ -10,6 +10,7 @@ import pytest
 REPO = Path(__file__).parents[1]
 FIXTURES = Path(__file__).parent / "fixtures/ghost"
 POST_URL = "https://openadmet.ghost.io/are-tabular-foundation-models-all-you-need/"
+SLUG = "are-tabular-foundation-models-all-you-need"
 
 
 def _load_engine() -> types.ModuleType:
@@ -100,7 +101,7 @@ def test_extract_pipeline(
     fake_download: None,
 ) -> None:
     monkeypatch.setattr(engine, "fetch_html", lambda url: post_html)
-    out = tmp_path / "are-tabular-foundation-models-all-you-need"
+    out = tmp_path / SLUG
     manifest = engine.extract(
         POST_URL, out, source_md, "https://github.com/OpenADMET/pxr-challenge-tabicl"
     )
@@ -146,9 +147,11 @@ def test_manifest_records_post_provenance(
     fake_download: None,
 ) -> None:
     monkeypatch.setattr(engine, "fetch_html", lambda url: post_html)
-    out = tmp_path / "are-tabular-foundation-models-all-you-need"
+    out = tmp_path / SLUG
     engine.extract(POST_URL, out, source_md, "https://github.com/OpenADMET/pxr-challenge-tabicl")
-    manifest = json.loads((out / "manifest.json").read_text())
+    manifest = json.loads((tmp_path / f"{SLUG}.manifest.json").read_text())
     assert manifest["post_url"] == POST_URL
     assert manifest["title"] == "Are tabular foundation models all you need?"
-    assert manifest["markdown"] == "are-tabular-foundation-models-all-you-need.md"
+    assert manifest["markdown"] == f"{SLUG}.md"
+    # The release folder stays Markdown plus images, no manifest inside
+    assert not (out / "manifest.json").exists()
