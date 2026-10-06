@@ -176,6 +176,7 @@ print('draft_url=' + d['links']['html'])
 cmd_publish() {
   need_token
   local dep_id="$1" status
+  echo '{}' > "$OUT/empty.json"
   status=$(req "${API_BASE}/deposit/depositions/${dep_id}/actions/publish" "$OUT/publish_resp.json" POST "$OUT/empty.json")
   [ "$status" = "202" ] || die "publish failed (HTTP $status): $(cat "$OUT/publish_resp.json")"
   python3 -c "
