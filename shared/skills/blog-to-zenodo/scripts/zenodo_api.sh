@@ -107,13 +107,13 @@ cmd_upload() {
   need_token
   local bucket="$1" dir="$2"
   [ -d "$dir" ] || die "not a directory: $dir"
-  local f base status order=()
+  local f base status order=" "
   # The markdown goes first, the record page previews the first file in the
   # listing, which is upload order
   for f in "$dir"/*.md "$dir"/*; do
     [ -f "$f" ] || continue
-    case " $order " in *" $f "*) continue ;; esac
-    order+=("$f")
+    case "$order" in *" $f "*) continue ;; esac
+    order="$order$f "
     base=$(basename "$f")
     echo "uploading $base ..." >&2
     status=$(req "${bucket}/${base}" "$OUT/upload_resp.json" PUT "@$f")
@@ -126,7 +126,7 @@ cmd_newversion() {
   need_token
   local dep_id="$1" status
   echo '{}' > "$OUT/empty.json"
-  status=$(req "${API_BASE}/deposit/depositions/${dep_id}/versions" "$OUT/newversion.json" POST "$OUT/empty.json")
+  status=$(req "${API_BASE}/deposit/depositions/${dep_id}/actions/newversion" "$OUT/newversion.json" POST "$OUT/empty.json")
   [ "$status" = "201" ] || die "new version failed (HTTP $status): $(cat "$OUT/newversion.json")"
   python3 -c "
 import json
