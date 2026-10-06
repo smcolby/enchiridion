@@ -50,12 +50,14 @@ review the folder fully before touching the Zenodo API. The engine needs
    has a file in the folder, every file in the folder is referenced, the
    folder is the markdown, the hero, and the figure images, published team
    records carry no manifest, `ls -la` and `du -sh` the folder.
-7. After the deposit publishes, the minted DOI replaces `pending` in two
-   places, the Ghost post's DOI line and the archive markdown's `**DOI:**`
-   header, both carrying the concept DOI, which resolves to the latest
-   version. Within 30 days of publication, Zenodo allows editing published
-   files, the Files section of the record's edit page, replace the markdown
-   and remove any extra file, publishing the edit does not change the DOI.
+7. After the deposit publishes, replace the DOI placeholder, `pending` or
+   any draft value, with the minted concept DOI in two places, the Ghost
+   post's DOI line and the archive markdown's `**DOI:**` header. The concept
+   DOI resolves to the latest version, so citations and the post follow later
+   versions. Within 30 days of publication, Zenodo allows editing published
+   files, the Files section of the record's edit page, replace the markdown,
+   remove any extra file, tick the Preview checkbox, publishing the edit does
+   not change the DOI.
 
 ## Deposit on Zenodo
 
@@ -82,15 +84,15 @@ environment, never as a literal in a command, and never print it.
    when no real one exists, Zenodo defaults to the deposit date, an honest
    fallback for when the archival copy was made.
 3. `scripts/zenodo_api.sh full <folder> metadata.json` creates the draft,
-   uploads every file, sets metadata, and stops short of publishing. Listing
-   order is upload order and the record page previews the first file, the
-   script uploads the Markdown first so the post content is the previewed
-   file. A stalled-looking upload is usually streaming a large file, check the
-   curl process's read counter before assuming a hang. If the preview lands on
-   the wrong file after publishing, a new version fixes it:
-   `newversion`, `files`, `delete` every copied file, `upload` in the right
-   order, `metadata`, publish. A new version gets a new version DOI, the
-   concept DOI stays.
+   uploads every file, sets metadata, and stops short of publishing. The
+   record page previews the first previewable file in alphanumeric order, tick
+   the Preview checkbox on the row that should lead the landing page, the
+   post markdown. A stalled-looking upload is usually streaming a large file,
+   check the curl process's read counter before assuming a hang. If files are
+   wrong after publishing, a new version fixes them: `newversion`, `files`,
+   `delete` the offenders, `upload` the folder, `metadata` (re-PUT it, the
+   new-version flow drops `communities`), publish. A new version gets a new
+   version DOI, the concept DOI stays.
 4. Publishing is permanent and public, the DOI is minted and the record can
    never be deleted, only superseded by a version. Stop and get explicit
    user confirmation before `scripts/zenodo_api.sh publish <id>`, even when
