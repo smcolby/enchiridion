@@ -50,8 +50,12 @@ review the folder fully before touching the Zenodo API. The engine needs
    has a file in the folder, every file in the folder is referenced, the
    folder is the markdown, the hero, and the figure images, published team
    records carry no manifest, `ls -la` and `du -sh` the folder.
-7. After the deposit publishes, the minted DOI goes into the Ghost post's DOI
-   line, the post stays the canonical public page.
+7. After the deposit publishes, the minted DOI replaces `pending` in two
+   places, the Ghost post's DOI line and the archive markdown's `**DOI:**`
+   header, both carrying the concept DOI, which resolves to the latest
+   version. Within 30 days of publication, Zenodo allows editing published
+   files, the Files section of the record's edit page, replace the markdown
+   and remove any extra file, publishing the edit does not change the DOI.
 
 ## Deposit on Zenodo
 
