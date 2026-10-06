@@ -49,13 +49,16 @@ req() {
     printf 'write-out = "%%{http_code}"\n'
     if [ -n "$method" ]; then
       printf 'request = "%s"\n' "$method"
-      printf 'header = "Content-Type: application/json"\n'
       if [ -n "$payload" ]; then
         if [ "${payload#@}" != "$payload" ]; then
+          # File uploads go with curl's default octet-stream content type
           printf 'upload-file = "%s"\n' "${payload#@}"
         else
+          printf 'header = "Content-Type: application/json"\n'
           printf 'data = "@%s"\n' "$payload"
         fi
+      elif [ "$method" != "POST" ]; then
+        printf 'header = "Content-Type: application/json"\n'
       fi
     fi
   } | curl -K -
