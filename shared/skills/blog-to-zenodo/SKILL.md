@@ -72,9 +72,15 @@ environment, never as a literal in a command, and never print it.
    when no real one exists, Zenodo defaults to the deposit date, an honest
    fallback for when the archival copy was made.
 3. `scripts/zenodo_api.sh full <folder> metadata.json` creates the draft,
-   uploads every file, sets metadata, and stops short of publishing. A
-   stalled-looking upload is usually streaming a large file, check the curl
-   process's read counter before assuming a hang.
+   uploads every file, sets metadata, and stops short of publishing. Listing
+   order is upload order and the record page previews the first file, the
+   script uploads the Markdown first so the post content is the previewed
+   file. A stalled-looking upload is usually streaming a large file, check the
+   curl process's read counter before assuming a hang. If the preview lands on
+   the wrong file after publishing, a new version fixes it:
+   `newversion`, `files`, `delete` every copied file, `upload` in the right
+   order, `metadata`, publish. A new version gets a new version DOI, the
+   concept DOI stays.
 4. Publishing is permanent and public, the DOI is minted and the record can
    never be deleted, only superseded by a version. Stop and get explicit
    user confirmation before `scripts/zenodo_api.sh publish <id>`, even when
