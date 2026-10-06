@@ -41,12 +41,10 @@ review the folder fully before touching the Zenodo API. The engine needs
 5. The post's own DOI line, often `DOI: pending`, is kept verbatim in the
    extracted markdown. A Zenodo DOI badge on the repo is the
    auto-generated GitHub-release software archive, a code snapshot, a
-   complementary artifact, keep its link unchanged. Zenodo previews the first
-   previewable file in alphanumeric order, `00-hero` sorts ahead of the post
-   markdown, so on the draft's Files section check the Preview column checkbox
-   on the `<slug>.md` row before publishing, that sets the record's default
-   preview to the post content. The legacy API has no endpoint for the default
-   preview, the checkbox on the deposit UI is the control.
+   complementary artifact, keep its link unchanged. The answer to the
+   publish form's "Do you already have a DOI" question is the external DOI
+   case, for these posts it is No, Zenodo mints the version DOI, the concept
+   DOI stays, the Ghost post carries the concept DOI.
 6. Sanity-check before any deposit: every figure referenced in the markdown
    has a file in the folder, every file in the folder is referenced, `ls -la`
    and `du -sh` the folder.
@@ -91,7 +89,12 @@ environment, never as a literal in a command, and never print it.
    never be deleted, only superseded by a version. Stop and get explicit
    user confirmation before `scripts/zenodo_api.sh publish <id>`, even when
    the user approved a previous publish in the same session, one approval
-   does not carry to the next record. Report the DOI and record URL.
+   does not carry to the next record. With the confirmation, select the
+   default preview deliberately, on the draft's Files section tick the Preview
+   checkbox on the row that should lead the landing page, for a blog post the
+   `<slug>.md`, for an image-led record the hero. The default is the first
+   previewable file in alphanumeric order, `00-hero` wins it without the
+   tick. Report the DOI and record URL.
 5. Several posts in one session are independent deposits. Stage them all,
    then batch the publish confirmation into one question covering every
    draft.
