@@ -2,11 +2,12 @@
   "metadata": {
     "title": "REPLACE: exact post title",
     "upload_type": "publication",
-    "publication_type": "other",
-    "publication_date": "REPLACE: YYYY-MM-DD if known from qmd frontmatter, otherwise omit this key",
+    "publication_type": "report",
+    "communities": [{"identifier": "REPLACE: community id, e.g. openadmet"}],
+    "publication_date": "REPLACE: YYYY-MM-DD if known from the post, otherwise omit this key",
     "description": "<p>REPLACE: one or two sentence summary (reuse the post's og:description meta tag if present).</p><p>This is an archival copy (Markdown text plus figures) of the blog post originally published at <a href=\"REPLACE: live post URL\">REPLACE: live post URL</a>. Note here which figures are static originals vs. screenshots of interactive visualizations.</p><p>Source repository: <a href=\"REPLACE: github repo URL\">REPLACE: github repo URL</a></p>",
     "creators": [
-      {"name": "Family, Given", "orcid": "0000-0000-0000-0000"},
+      {"name": "Family, Given", "affiliation": "REPLACE: org affiliation", "orcid": "0000-0000-0000-0000"},
       {"name": "Family, Given (no ORCID known)"}
     ],
     "keywords": [
@@ -15,8 +16,8 @@
     ],
     "license": "cc-by-4.0",
     "related_identifiers": [
-      {"identifier": "REPLACE: github repo URL", "relation": "isSupplementTo", "resource_type": "publication-other"},
-      {"identifier": "REPLACE: live post URL", "relation": "isIdenticalTo", "resource_type": "publication-other"}
+      {"identifier": "REPLACE: github repo URL", "relation": "isSupplementTo", "resource_type": "other", "scheme": "url"},
+      {"identifier": "REPLACE: live post URL", "relation": "isIdenticalTo", "resource_type": "other", "scheme": "url"}
     ],
     "notes": "Markdown + image extraction of the blog post for archival purposes, prepared REPLACE: today's date."
   }

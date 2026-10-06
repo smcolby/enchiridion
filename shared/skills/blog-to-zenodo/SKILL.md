@@ -58,15 +58,19 @@ environment, never as a literal in a command, and never print it.
    (`ZENODO_API_BASE=https://sandbox.zenodo.org/api`, nothing published there
    is a real record). Tell the user which instance it is before proceeding.
 2. Copy `scripts/metadata.example.json` and fill it in. `upload_type
-   "publication"` with `publication_type "other"` is the right bucket, Zenodo
-   has no blogpost type. The license must match the post's own footer (these
-   posts use CC BY 4.0, check, do not assume). Include an ORCID for every
-   author who has one; omit the field entirely for those who do not. Link
-   `related_identifiers`: `isSupplementTo` the GitHub repo, `isIdenticalTo`
-   the live post URL. Use the publish date from `manifest.json` when the post
-   carries a real one. Omit `publication_date` when no real one exists,
-   Zenodo defaults to the deposit date, an honest fallback for when the
-   archival copy was made.
+   "publication"` with `publication_type "report"` matches how prior OpenADMET
+   post deposits are bucketed. Community hosting: `"communities":
+   [{"identifier": "openadmet"}]` puts the record in
+   `https://zenodo.org/communities/openadmet/records`; the publishing account
+   must be a member of the community, check before staging. The license must
+   match the post's own footer (these posts use CC BY 4.0, check, do not
+   assume). Include an affiliation and an ORCID for every author who has one;
+   omit fields entirely for authors without them, do not guess. Link
+   `related_identifiers` with `scheme: "url"`: `isSupplementTo` the GitHub
+   repo, `isIdenticalTo` the live post URL. Use the publish date from
+   `manifest.json` when the post carries a real one. Omit `publication_date`
+   when no real one exists, Zenodo defaults to the deposit date, an honest
+   fallback for when the archival copy was made.
 3. `scripts/zenodo_api.sh full <folder> metadata.json` creates the draft,
    uploads every file, sets metadata, and stops short of publishing. A
    stalled-looking upload is usually streaming a large file, check the curl
