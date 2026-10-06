@@ -141,7 +141,7 @@ def extract(post_url: str, out_dir: Path, source_md: Path | None, repo_url: str)
         render_plot(plot, out_dir / name)
 
     if meta["hero"]:
-        hero_name = f"10-hero-{Path(meta['hero']).stem.lower()}.jpg"
+        hero_name = f"00-hero-{Path(meta['hero']).stem.lower()}.jpg"
         download_hero(meta["hero"], out_dir / hero_name)
         lead = f"![Featured: {meta['title']}]({hero_name})\n\n"
     else:
@@ -169,7 +169,7 @@ def extract(post_url: str, out_dir: Path, source_md: Path | None, repo_url: str)
     header = (
         f"# {meta['title']}\n\n**Authors:** {meta['authors']}\n**DOI:** {meta['doi']}\n\n{lead}"
     )
-    markdown_name = f"00-post-{out_dir.name}.md"
+    markdown_name = f"{out_dir.name}.md"
     (out_dir / markdown_name).write_text(header + markdown.lstrip())
 
     manifest = {

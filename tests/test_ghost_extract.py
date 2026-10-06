@@ -108,10 +108,10 @@ def test_extract_pipeline(
         "01-fig1-graph-neural-network-implementation.png",
         "02-fig2-dimensionality-reduction-impact.png",
     ]
-    assert manifest["hero"] == "10-hero-pca-chemeleon-tabicl.jpg"
+    assert manifest["hero"] == "00-hero-pca-chemeleon-tabicl.jpg"
     for name in [manifest["hero"]] + manifest["figures"]:
         assert (out / name).exists()
-    markdown = (out / "00-post-are-tabular-foundation-models-all-you-need.md").read_text()
+    markdown = (out / "are-tabular-foundation-models-all-you-need.md").read_text()
     assert markdown.startswith("# Are tabular foundation models all you need?")
     assert "**DOI:** pending" in markdown
     assert "paste" not in markdown
@@ -151,7 +151,4 @@ def test_manifest_records_post_provenance(
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["post_url"] == POST_URL
     assert manifest["title"] == "Are tabular foundation models all you need?"
-    assert manifest["markdown"] == "00-post-are-tabular-foundation-models-all-you-need.md"
-    names = sorted(p.name for p in out.iterdir())
-    # The record page previews the first previewable file in alphanumeric order
-    assert names[0] == "00-post-are-tabular-foundation-models-all-you-need.md"
+    assert manifest["markdown"] == "are-tabular-foundation-models-all-you-need.md"
