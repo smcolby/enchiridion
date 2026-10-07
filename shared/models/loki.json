@@ -78,25 +78,7 @@
                     }
                 },
                 {
-                    "id": "qwen3.8-flash-next-iq2_xs",
-                    "contextWindow": 262144,
-                    "reasoning": true,
-                    "compat": {
-                        "thinkingFormat": "openai",
-                        "supportsReasoningEffort": true
-                    },
-                    "thinkingLevelMap": {
-                        "off": "none",
-                        "minimal": null,
-                        "low": "low",
-                        "medium": "medium",
-                        "high": null,
-                        "xhigh": "xhigh"
-                    },
-                    "maxTokens": 65536
-                },
-                {
-                    "id": "swift-qwen3.8-flash-next-iq2_xs",
+                    "id": "swift-qwen3.8-flash-next-iq3_xxs",
                     "contextWindow": 262144,
                     "reasoning": true,
                     "compat": {
