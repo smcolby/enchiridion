@@ -11,8 +11,9 @@ repos:
     hooks:
       - id: pyright
 
-        # Install pytest and Hypothesis so rule exemplars import cleanly
-        additional_dependencies: [rich, pyyaml, pytest, hypothesis]
+        # Install pytest, Hypothesis, and Plotly so rule exemplars and the
+        # scihub and Ghost engines import cleanly
+        additional_dependencies: [rich, pyyaml, pytest, hypothesis, plotly, kaleido]
 
   - repo: local
     hooks:

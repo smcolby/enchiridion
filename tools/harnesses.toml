@@ -13,6 +13,7 @@ skills = [
     "catalog-audit",
     "repo-seed",
     "scihub",
+    "blog-to-zenodo",
 ]
 
 # Enforce an approximate token ceiling for all always-on doctrine
