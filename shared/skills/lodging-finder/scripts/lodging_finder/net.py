@@ -10,6 +10,7 @@ Map services (Overpass, Nominatim, Photon, OSRM) back off and rotate servers on
 challenge pages, and a host that will not resolve stops with a clear message.
 """
 
+import base64
 import hashlib
 import json
 import os
@@ -37,6 +38,7 @@ LIFETIMES: dict[str, float | None] = {
     "photon": 365 * DAY,
     "elevation": 30 * DAY,
     "climate": 30 * DAY,
+    "photo": 30 * DAY,
     "page": None,
     "price": None,
     "availability": None,
@@ -56,6 +58,8 @@ CHALLENGE_MARKERS = (
     "px-captcha",
 )
 DEFAULT_GAP_SECONDS = 3.0
+MAX_IMAGE_BYTES = 15_000_000
+IMAGE_GAP_SECONDS = 1.0
 
 
 class NetError(RuntimeError):
@@ -429,6 +433,52 @@ class Fetcher:
         raise RateLimited(
             f"{name} is overloaded ({last}); wait and rerun, the cache keeps earlier results"
         )
+
+    def fetch_bytes(self, url: str, kind: str = "photo") -> bytes:
+        """Fetch a binary file such as a photo through the cache.
+
+        Parameters
+        ----------
+        url : str
+            File URL.
+        kind : str, optional
+            Cache kind; ``photo`` keeps files for 30 days.
+
+        Returns
+        -------
+        bytes
+            The file contents.
+
+        Raises
+        ------
+        NetError
+            If the server answers with a non-success status or a file over 15 MB.
+        """
+        key = f"bytes|{url}"
+        lifetime = LIFETIMES.get(kind)
+        path = self.cache.path(kind, key)
+        if lifetime is not None and path.is_file():
+            try:
+                entry = json.loads(path.read_text(encoding="utf-8"))
+                if self._now() - float(entry["fetched_at"]) <= lifetime:
+                    return base64.b64decode(entry["body_b64"])
+            except (OSError, ValueError, KeyError):
+                pass
+        raw = self._send(url, IMAGE_GAP_SECONDS, None)
+        host = urlsplit(url).netloc
+        if not 200 <= raw.status < 300:
+            raise NetError(f"{host} answered {raw.status} for the file")
+        if len(raw.body) > MAX_IMAGE_BYTES:
+            raise NetError(f"{host} file is larger than {MAX_IMAGE_BYTES // 1_000_000} MB")
+        entry = {
+            "key": key,
+            "url": url,
+            "status": raw.status,
+            "fetched_at": self._now(),
+            "body_b64": base64.b64encode(raw.body).decode(),
+        }
+        atomic_write(path, json.dumps(entry))
+        return raw.body
 
     def page(self, url: str, kind: str = "page") -> Response:
         """Fetch a booking or listing page, stopping on limits and challenges.

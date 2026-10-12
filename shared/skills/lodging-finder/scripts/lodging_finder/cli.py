@@ -1,20 +1,23 @@
 """Command-line interface for the lodging-finder engine."""
 
 import argparse
+import datetime as dt
 import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from lodging_finder import doctor
+from lodging_finder import airbnb, browse, doctor, photos, render
 from lodging_finder.check import check_project
 from lodging_finder.climate import run_climate
 from lodging_finder.elevation import run_elevation
 from lodging_finder.geocode import geocode_listing
+from lodging_finder.locking import atomic_write
 from lodging_finder.merge import Property, group_listings, merge_group, stop_words_for
 from lodging_finder.nearby import run_nearby
-from lodging_finder.net import Fetcher, NetError
-from lodging_finder.patch import add_patch, load_listings
+from lodging_finder.net import ChallengeDetected, Fetcher, NetError, copy_evidence
+from lodging_finder.patch import add_patch, load_listings, record_path
+from lodging_finder.platforms import platform_for
 from lodging_finder.project import SPEC_NAME, init_project
 from lodging_finder.records import Location, RecordError
 from lodging_finder.spec import Spec, SpecError, load_spec
@@ -105,6 +108,50 @@ def build_parser() -> argparse.ArgumentParser:
 
     climate = commands.add_parser("climate", help="read the trip window's weather history")
     climate.add_argument("folder", type=Path)
+
+    abnb = commands.add_parser("airbnb-search", help="search Airbnb and write listing records")
+    abnb.add_argument("folder", type=Path)
+    abnb.add_argument(
+        "--query", required=True, help="place to search, such as 'Hohe Tauern, Austria'"
+    )
+    abnb.add_argument(
+        "--filter",
+        dest="filters",
+        action="append",
+        default=[],
+        metavar="PARAM=VALUE",
+        help="extra search parameter, such as amenities%%5B%%5D=7",
+    )
+    abnb.add_argument(
+        "--criterion",
+        dest="criteria",
+        action="append",
+        default=[],
+        help="criterion id the filters stand for; repeat as needed",
+    )
+    abnb.add_argument("--max-pages", type=int, default=airbnb.MAX_PAGES)
+
+    room = commands.add_parser("airbnb-listing", help="read one Airbnb listing page")
+    room.add_argument("folder", type=Path)
+    room.add_argument("id", help="numeric Airbnb room id")
+
+    snap = commands.add_parser("render", help="snapshot a JavaScript page with hidden Chrome")
+    snap.add_argument("url")
+    snap.add_argument("--out", required=True, type=Path)
+    snap.add_argument("--wait", type=float, default=3.0)
+    snap.add_argument("--scroll", action="store_true")
+    snap.add_argument("--headed", action="store_true")
+
+    browser = commands.add_parser("browser", help="start or check the visible browser")
+    browser.add_argument("action", choices=("start", "status"))
+
+    page = commands.add_parser("browse", help="read a page in the visible browser")
+    page.add_argument("url")
+    page.add_argument("--out", required=True, type=Path)
+    page.add_argument("--folder", type=Path, help="trip folder for the checklist fallback")
+
+    pics = commands.add_parser("photos", help="find a photo URL for listings that have none")
+    pics.add_argument("folder", type=Path)
     return parser
 
 
@@ -191,6 +238,24 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "geocode":
         return _geocode(args.folder.expanduser())
+
+    if args.command == "airbnb-search":
+        return _airbnb_search(args)
+
+    if args.command == "airbnb-listing":
+        return _airbnb_listing(args.folder.expanduser(), args.id)
+
+    if args.command == "render":
+        return _render(args)
+
+    if args.command == "browser":
+        return _browser(args.action)
+
+    if args.command == "browse":
+        return _browse(args)
+
+    if args.command == "photos":
+        return _photos(args.folder.expanduser())
 
     if args.command == "nearby":
         return _nearby(args.folder.expanduser(), args.refresh, args.only)
@@ -306,3 +371,168 @@ def _climate(root: Path) -> int:
     else:
         print(f"Rated weather for {len(done)} listings")
     return 0
+
+
+def _now_iso() -> str:
+    return dt.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _airbnb_search(args: argparse.Namespace) -> int:
+    """Search Airbnb, write new listing records, and record the search."""
+    root = args.folder.expanduser()
+    try:
+        spec = load_spec(root / SPEC_NAME)
+        filters = dict(_parse_assignment(item) for item in args.filters)
+        url = airbnb.search_url(args.query, spec, {k: str(v) for k, v in filters.items()})
+        results = airbnb.search(new_fetcher(), url, spec, args.max_pages)
+    except ChallengeDetected as err:
+        print(f"challenge: {err}", file=sys.stderr)
+        return 3
+    except (OSError, ValueError, SpecError, NetError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+
+    stamp = _now_iso()
+    created = 0
+    for result in results:
+        record = airbnb.to_listing_record(result, spec, stamp, spec.budget.currency)
+        path = record_path(root, record["slug"])
+        if path.exists():
+            continue
+        atomic_write(path, json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+        created += 1
+    search_record = {
+        "site": "airbnb",
+        "url": url,
+        "filters": {k: str(v) for k, v in filters.items()},
+        "criteria": list(args.criteria),
+        "run_at": stamp,
+        "results": len(results),
+    }
+    name = f"airbnb-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+    atomic_write(root / "searches" / name, json.dumps(search_record, indent=2) + "\n")
+    print(f"{len(results)} results, {created} new records, search saved as {name}")
+    return 0
+
+
+def _airbnb_listing(root: Path, room_id: str) -> int:
+    """Read one listing page, keep the page as evidence, and print its signals."""
+    try:
+        spec = load_spec(root / SPEC_NAME)
+        fetcher = new_fetcher()
+        response = fetcher.page(airbnb.room_url(room_id, spec, spec.budget.currency))
+        digest = airbnb.digest_listing(response.body)
+        copy_evidence(response, root / "raw" / f"airbnb-{room_id}", "page")
+    except ChallengeDetected as err:
+        print(f"challenge: {err}", file=sys.stderr)
+        return 3
+    except (OSError, SpecError, NetError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    atomic_write(root / "raw" / f"airbnb-{room_id}" / "sections.txt", digest.text + "\n")
+    rooms = airbnb.bedrooms_from_digest(digest)
+    slug = f"airbnb-{room_id}"
+    if rooms and record_path(root, slug).exists():
+        add_patch(
+            root,
+            slug,
+            changes={"bedrooms": rooms},
+            reason="read from listing page",
+            by="lodging.py",
+        )
+    for criterion_id, lines in airbnb.signals(digest, spec).items():
+        print(f"{criterion_id}: {len(lines)} mention(s)")
+        for line in lines[:3]:
+            print(f"  {line}")
+    print(f"{len(rooms)} bedrooms read; page kept under raw/{slug}/")
+    return 0
+
+
+def _render(args: argparse.Namespace) -> int:
+    """Snapshot a page with hidden Chrome."""
+    try:
+        snapshot = render.render(
+            args.url,
+            args.out.expanduser(),
+            wait_seconds=args.wait,
+            scroll=args.scroll,
+            headed=args.headed,
+        )
+    except render.BrowserUnavailable as err:
+        print(f"unavailable: {err}", file=sys.stderr)
+        return 4
+    print(
+        f"status={snapshot.status} title={snapshot.title!r} text_chars={snapshot.text_chars} "
+        f"xhr_json={snapshot.xhr} -> {snapshot.folder}"
+    )
+    return 0
+
+
+def _browser(action: str) -> int:
+    """Start or check the long-lived visible browser."""
+    if action == "status":
+        running = browse.is_running()
+        print("running" if running else "not running")
+        return 0 if running else 1
+    try:
+        port = browse.start_browser()
+    except render.BrowserUnavailable as err:
+        print(f"unavailable: {err}", file=sys.stderr)
+        return 4
+    print(f"Visible browser ready on port {port}. {browse.stop_message()}")
+    return 0
+
+
+def _browse(args: argparse.Namespace) -> int:
+    """Read a page in the visible browser; report a challenge with status 3."""
+    try:
+        result = browse.browse(args.url, args.out.expanduser())
+    except browse.ChallengeShown as err:
+        print(f"challenge: {err}", file=sys.stderr)
+        return browse.CHALLENGE_EXIT
+    except render.BrowserUnavailable as err:
+        if args.folder is not None:
+            checklist = browse.add_to_checklist(args.folder.expanduser(), args.url, str(err))
+            print(f"unavailable: {err}; added to {checklist}", file=sys.stderr)
+        else:
+            print(f"unavailable: {err}", file=sys.stderr)
+        return 4
+    print(
+        f"status={result.status} title={result.title!r} text_chars={result.text_chars} "
+        f"-> {result.folder}"
+    )
+    return 0
+
+
+def _photos(root: Path) -> int:
+    """Find photo URLs for listings with none, then drop photos shared across listings."""
+    listings, problems = load_listings(root)
+    for problem in problems:
+        print(f"  {problem}", file=sys.stderr)
+    fetcher = new_fetcher()
+    urls: dict[str, list[str]] = {}
+    for listing in listings:
+        found = list(listing.photos)
+        platform = platform_for(listing.url)
+        skip = platform is not None and (platform.browser or not platform.photos)
+        if not found and not skip:
+            try:
+                found = photos.photo_urls(fetcher.page(listing.url).body)
+            except NetError as err:
+                print(f"  {listing.slug}: {err}", file=sys.stderr)
+        urls[listing.slug] = found
+    cleaned = photos.drop_shared(urls)
+    changed = 0
+    for listing in listings:
+        if cleaned[listing.slug] != list(listing.photos) and cleaned[listing.slug]:
+            add_patch(
+                root,
+                listing.slug,
+                changes={"photos": cleaned[listing.slug][:6]},
+                reason="photo urls found on the listing page, shared images dropped",
+                by="lodging.py photos",
+            )
+            changed += 1
+    missing = sum(1 for listing in listings if not cleaned[listing.slug])
+    print(f"Photos set for {changed} listings, {missing} still without")
+    return 0 if not problems else 1
