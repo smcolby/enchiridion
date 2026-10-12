@@ -58,7 +58,8 @@ python <skill-dir>/scripts/lodging.py init ~/trips/<name>
 7. **Build and check.** `build`, then `check-site`.
 8. **Review.** The user reviews the report. For each spec change run
    `spec-diff`, rerun the searches it names, and queue the listings it lists.
-9. **Manager questions.** Each card's "Before booking" box is ready to send.
+9. **Manager questions.** Each card's "Before booking" box is ready to send. Use
+   `pick-notes` for the top picks' notes and condense them into the report copy.
 
 When your harness can run parallel subagents, give each one a brief; otherwise
 work through the briefs one at a time. The briefs are written to stand alone.
@@ -82,6 +83,8 @@ All commands are `python <skill-dir>/scripts/lodging.py <command>`.
 | `geocode`, `nearby`, `elevation`, `climate <folder>` | Locate and measure |
 | `photos <folder>` | Find photo URLs |
 | `screen`, `queue <folder>` | Record rejections; list missing facts by who closes them |
+| `tags <folder> [--swap OUT=IN] [--order a,b]` | Apply the traveler's tag swaps and print the `display.tags` list |
+| `pick-notes <folder>` | Print each top pick's generated note, ready for a condensing pass |
 | `spec-diff <folder>` | Show what a spec edit puts back in the queue |
 | `build`, `check-site <folder>` | Build and test the report |
 

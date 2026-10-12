@@ -14,7 +14,10 @@ SKILL = REPO / "shared/skills/lodging-finder"
 ENTRY = SKILL / "scripts/lodging.py"
 
 # Names and settings that belong to the Hawaii search, never to the generic engine
-HAWAII_TERMS = re.compile(r"hawaii|oahu|maui|honolulu|countrycodes=us", re.IGNORECASE)
+HAWAII_TERMS = re.compile(
+    r"hawaii|oahu|maui|kauai|honolulu|kihei|countrycodes=us|2027-03-27|2027-04-04|3/27|4/26",
+    re.IGNORECASE,
+)
 
 
 def _everything_available(name: str) -> bool:

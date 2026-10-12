@@ -6,7 +6,7 @@ are re-queued.
 """
 
 import datetime as dt
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from lodging_finder.facts import Facts
@@ -268,12 +268,3 @@ def affected_searches(change: SpecChange, searches: Sequence[SearchRecord]) -> l
         Searches to rerun.
     """
     return [search for search in searches if set(search.criteria) & change.changed]
-
-
-def rejected_by(screened: Sequence[Screened]) -> Mapping[str, set[str]]:
-    """Group screened entries as slug to the criterion ids that failed."""
-    grouped: dict[str, set[str]] = {}
-    for item in screened:
-        if item.slug:
-            grouped.setdefault(item.slug, set()).add(item.criterion)
-    return grouped

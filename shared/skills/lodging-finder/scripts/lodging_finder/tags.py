@@ -1,20 +1,9 @@
 """Tags: the fixed grid of stoplight facts shown on every card."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 
-from lodging_finder.score import BUILTIN_LABELS, Scorecard
+from lodging_finder.score import BUILTIN_LABELS
 from lodging_finder.spec import MAX_TAGS, Spec
-
-
-@dataclass(frozen=True)
-class Tag:
-    """One tag on a card: a label, a stoplight class, and the detail line."""
-
-    id: str
-    label: str
-    cls: str
-    detail: str
 
 
 def factor_label(spec: Spec, factor_id: str) -> str:
@@ -38,33 +27,6 @@ def factor_label(spec: Spec, factor_id: str) -> str:
         if criterion.id == factor_id:
             return criterion.label
     return factor_id
-
-
-def card_tags(spec: Spec, card: Scorecard) -> list[Tag]:
-    """Build a card's tags in the spec's order.
-
-    Parameters
-    ----------
-    spec : Spec
-        The trip spec, whose tag list fixes the order and count.
-    card : Scorecard
-        The card's scorecard.
-
-    Returns
-    -------
-    list of Tag
-        Always one tag per configured tag id, in the same order on every card.
-        A tag with no result reads as unknown.
-    """
-    tags = []
-    for tag_id in spec.tags:
-        result = card.result(tag_id)
-        label = factor_label(spec, tag_id)
-        if result is None:
-            tags.append(Tag(tag_id, label, "unknown", "not recorded"))
-        else:
-            tags.append(Tag(tag_id, label, result.cls, result.detail))
-    return tags
 
 
 def choose_tags(

@@ -35,8 +35,8 @@ def clean_address(address: str) -> str:
 
     Examples
     --------
-    >>> clean_address("12 Shore Rd, Unit 4B (ground floor), Kihei")
-    '12 Shore Rd, Kihei'
+    >>> clean_address("12 Shore Rd, Unit 4B (ground floor), Springfield")
+    '12 Shore Rd, Springfield'
     """
     text = address.split("(")[0]
     parts = [part.strip() for part in text.split(",")]

@@ -441,25 +441,6 @@ def test_rank_puts_rejected_cards_last() -> None:
 # Tags
 
 
-def test_tags_follow_the_spec_order_on_every_card() -> None:
-    raw = spec_dict()
-    raw["display"] = {"tags": ["restaurants", "type", "beds"]}
-
-    spec, _, card = _card(raw)
-
-    assert [tag.id for tag in tags.card_tags(spec, card)] == ["restaurants", "type", "beds"]
-
-
-def test_missing_tag_result_reads_unknown() -> None:
-    raw = _with_criteria(BEACH)
-    raw["display"] = {"tags": ["beach"]}
-
-    spec, _, card = _card(raw)
-    spec_tags = tags.card_tags(spec, card)
-
-    assert spec_tags[0].cls == "unknown"
-
-
 def test_swap_must_name_a_current_tag_and_a_qualifying_replacement() -> None:
     raw = spec_dict()
     raw["display"] = {"tags": ["type", "beds"]}

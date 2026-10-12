@@ -7,7 +7,7 @@ caveats, so the LLM is left only a condensing pass.
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from lodging_finder.facts import Facts, resolve_level
+from lodging_finder.facts import Facts
 from lodging_finder.records import Verdict
 from lodging_finder.score import Scorecard
 from lodging_finder.spec import Spec
@@ -132,8 +132,3 @@ def render_note(items: Sequence[NoteItem]) -> str:
         The note, ready for a condensing pass.
     """
     return "\n".join(item.text for item in items)
-
-
-def level_for(facts: Facts, criterion_id: str, verdicts: Sequence[Verdict]) -> str | None:
-    """Return the level a verdict gives a criterion for the property, or None."""
-    return resolve_level(facts.prop, criterion_id, verdicts)

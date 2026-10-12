@@ -261,3 +261,81 @@ def test_measurements_survive_a_rebuild(trip: Path) -> None:
 
     assert built.is_file()
     assert path.is_file()
+
+
+# Tags, pick notes, and duplicate notes
+
+
+def test_tags_command_refuses_an_order_that_changes_the_tags(
+    trip: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    raw = yaml.safe_load((trip / "trip.yaml").read_text())
+    raw["display"] = {"tags": ["type", "beds"]}
+    (trip / "trip.yaml").write_text(yaml.safe_dump(raw))
+
+    status = cli.main(["tags", str(trip), "--order", "beds,weather"])
+
+    assert status == 1
+    assert "exactly the chosen tags" in capsys.readouterr().err
+
+
+def test_tags_command_applies_a_swap(trip: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    raw = yaml.safe_load((trip / "trip.yaml").read_text())
+    raw["display"] = {"tags": ["type", "beds"]}
+    (trip / "trip.yaml").write_text(yaml.safe_dump(raw))
+
+    status = cli.main(["tags", str(trip), "--swap", "beds=weather", "--order", "weather,type"])
+
+    out = capsys.readouterr().out
+    assert status == 0
+    assert out.index("- weather") < out.index("- type")
+    assert "Qualifying but not shown" in out
+
+
+def test_pick_notes_command_prints_one_note_per_pick(
+    trip: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _populate(trip)
+
+    status = cli.main(["pick-notes", str(trip)])
+
+    out = capsys.readouterr().out
+    assert status == 0
+    assert "## 1. good-house (good-house)" in out
+    assert "Beds:" in out
+    assert "Price: 500 EUR all in" in out
+    assert "pricey-house" not in out
+
+
+def test_pick_notes_command_says_when_nothing_qualifies(
+    trip: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    intake.add_record(trip, "listing", _listing("pricey-house", 900))
+
+    assert cli.main(["pick-notes", str(trip)]) == 0
+    assert "No property meets every rule yet" in capsys.readouterr().out
+
+
+def test_check_records_notes_listings_that_became_one_property_after_a_patch(
+    trip: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    intake.add_record(trip, "listing", _listing("one", 500))
+    intake.add_record(trip, "listing", _listing("two", 520))
+    cli.main(
+        [
+            "patch",
+            str(trip),
+            "two",
+            "--set",
+            'other_urls=["https://one.example.com/"]',
+            "--reason",
+            "the same house under a second listing",
+        ]
+    )
+    capsys.readouterr()
+
+    status = cli.main(["check-records", str(trip)])
+
+    out = capsys.readouterr().out
+    assert status == 0
+    assert "note: same property listed more than once: one, two" in out

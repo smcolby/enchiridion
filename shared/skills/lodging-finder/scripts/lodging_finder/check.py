@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from lodging_finder import records
+from lodging_finder.merge import duplicate_groups, merge_group
 from lodging_finder.patch import load_listings
 from lodging_finder.project import SPEC_NAME
 from lodging_finder.spec import Spec, SpecError, load_spec
@@ -16,6 +17,7 @@ class CheckReport:
 
     counts: dict[str, int] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -73,6 +75,11 @@ def check_project(root: Path) -> CheckReport:
     listings, problems = load_listings(root)
     report.counts["records"] = len(list((root / "records").glob("*.json")))
     report.problems.extend(problems)
+
+    # After corrections, listings that now share a URL or platform id are one property
+    singles = [merge_group([listing]) for listing in listings]
+    for cluster in duplicate_groups(singles):
+        report.notes.append("same property listed more than once: " + ", ".join(cluster))
     if spec is not None:
         for listing in listings:
             report.problems.extend(

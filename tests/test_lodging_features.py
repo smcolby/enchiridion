@@ -100,8 +100,13 @@ def test_point_in_rings_with_a_hole() -> None:
 
 
 def test_boundary_distance() -> None:
-    ring = [(LAT - 0.01, LNG - 0.01), (LAT - 0.01, LNG + 0.01), (LAT + 0.01, LNG + 0.01),
-            (LAT + 0.01, LNG - 0.01), (LAT - 0.01, LNG - 0.01)]  # fmt: skip
+    ring = [
+        (LAT - 0.01, LNG - 0.01),
+        (LAT - 0.01, LNG + 0.01),
+        (LAT + 0.01, LNG + 0.01),
+        (LAT + 0.01, LNG - 0.01),
+        (LAT - 0.01, LNG - 0.01),
+    ]
 
     assert features.boundary_distance_m((LAT, LNG), [ring]) == pytest.approx(1096.0, abs=5)
 

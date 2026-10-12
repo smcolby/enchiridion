@@ -283,16 +283,19 @@ def test_only_limits_the_run(tmp_path: Path) -> None:
 def test_the_most_precise_channel_location_is_used() -> None:
     airbnb = records.parse_listing(
         listing_dict(
-            slug="a", url="https://airbnb.com/1", source="airbnb",
+            slug="a",
+            url="https://airbnb.com/1",
+            source="airbnb",
             location={"lat": 1.0, "lng": 1.0, "precision": "area", "source": "pin"},
         )
-    )  # fmt: skip
+    )
     agency = records.parse_listing(
         listing_dict(
-            slug="b", url="https://agency.com/1",
+            slug="b",
+            url="https://agency.com/1",
             location={"lat": 2.0, "lng": 2.0, "precision": "house", "source": "address"},
         )
-    )  # fmt: skip
+    )
     prop = merge.merge_group([airbnb, agency])
 
     found = nearby.best_location(prop)

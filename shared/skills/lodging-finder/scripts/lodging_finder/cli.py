@@ -11,6 +11,7 @@ from lodging_finder import airbnb, browse, doctor, photos, render, screen, sitec
 from lodging_finder.check import check_project
 from lodging_finder.climate import run_climate
 from lodging_finder.elevation import run_elevation
+from lodging_finder.facts import load_verdicts
 from lodging_finder.geocode import geocode_listing
 from lodging_finder.intake import KINDS, RecordExists, add_record
 from lodging_finder.locking import atomic_write
@@ -18,11 +19,14 @@ from lodging_finder.merge import Property, group_listings, merge_group, stop_wor
 from lodging_finder.nearby import run_nearby
 from lodging_finder.net import ChallengeDetected, Fetcher, NetError, copy_evidence
 from lodging_finder.patch import add_patch, load_listings, record_path
+from lodging_finder.picknotes import pick_note, render_note
+from lodging_finder.picks import top_picks
 from lodging_finder.platforms import platform_for
 from lodging_finder.project import SPEC_NAME, init_project
 from lodging_finder.records import Location, RecordError, parse_screened, parse_search
 from lodging_finder.site import BUILT_SPEC_NAME, build_report, evaluate_all
 from lodging_finder.spec import Spec, SpecError, load_spec
+from lodging_finder.tags import choose_tags, factor_label
 
 
 def format_spec_summary(spec: Spec) -> str:
@@ -168,6 +172,22 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--agent", default="agent", help="name for the screened file")
     add.add_argument("--replace", action="store_true", help="overwrite an existing listing record")
 
+    tags_cmd = commands.add_parser("tags", help="show the card tags, applying swaps and an order")
+    tags_cmd.add_argument("folder", type=Path)
+    tags_cmd.add_argument(
+        "--swap",
+        action="append",
+        default=[],
+        metavar="OUT=IN",
+        help="replace a shown tag with another qualifying factor",
+    )
+    tags_cmd.add_argument("--order", help="comma-separated final order of the tags")
+
+    notes_cmd = commands.add_parser(
+        "pick-notes", help="print the generated note for each top pick, ready to condense"
+    )
+    notes_cmd.add_argument("folder", type=Path)
+
     screen_cmd = commands.add_parser("screen", help="record every rejection with its criterion")
     screen_cmd.add_argument("folder", type=Path)
 
@@ -244,6 +264,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         report = check_project(args.folder.expanduser())
         counts = ", ".join(f"{count} {name}" for name, count in report.counts.items())
         print(f"Checked {counts}")
+        for note in report.notes:
+            print(f"  note: {note}")
         for problem in report.problems:
             print(f"  {problem}", file=sys.stderr)
         return 0 if report.ok else 1
@@ -288,6 +310,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "add":
         return _add(args)
+
+    if args.command == "tags":
+        return _tags(args.folder.expanduser(), args.swap, args.order)
+
+    if args.command == "pick-notes":
+        return _pick_notes(args.folder.expanduser())
 
     if args.command == "screen":
         return _screen(args.folder.expanduser())
@@ -758,4 +786,50 @@ def _spec_diff(root: Path, old_path: Path | None) -> int:
     ]
     for search in screen.affected_searches(change, searches):
         print(f"Rerun search: {search.site} {search.url}")
+    return 0
+
+
+def _tags(root: Path, swaps: list[str], order: str | None) -> int:
+    """Print the card tags after the traveler's swaps and ordering, as spec YAML."""
+    try:
+        spec = load_spec(root / SPEC_NAME)
+        replacements = {}
+        for item in swaps:
+            out, separator, replacement = item.partition("=")
+            if not separator:
+                raise ValueError(f"expected OUT=IN, found {item!r}")
+            replacements[out] = replacement
+        chosen = choose_tags(spec, replacements, order.split(",") if order else None)
+    except (OSError, SpecError, ValueError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print("display:")
+    print("  tags:")
+    for tag_id in chosen:
+        print(f"    - {tag_id}  # {factor_label(spec, tag_id)}")
+    rest = [name for name, _ in spec.tag_candidates() if name not in chosen]
+    if rest:
+        print("Qualifying but not shown: " + ", ".join(rest))
+    return 0
+
+
+def _pick_notes(root: Path) -> int:
+    """Print each top pick's generated note for a condensing pass."""
+    try:
+        spec = load_spec(root / SPEC_NAME)
+        evaluated = [ev for ev in evaluate_all(root, spec) if not ev.card.rejected]
+        verdicts = load_verdicts(root)
+    except (OSError, SpecError, RecordError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    by_slug = {ev.prop.slug: ev for ev in evaluated}
+    picks = top_picks(spec, [(ev.card, ev.facts) for ev in evaluated])
+    if not picks:
+        print("No property meets every rule yet")
+        return 0
+    for number, pick in enumerate(picks, start=1):
+        ev = by_slug[pick.slug]
+        print(f"## {number}. {ev.prop.name} ({pick.slug})")
+        print(render_note(pick_note(spec, ev.card, ev.facts, verdicts)))
+        print()
     return 0

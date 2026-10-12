@@ -112,12 +112,17 @@ def test_patch_command_sets_json_and_text_values(
 ) -> None:
     status = cli.main(
         [
-            "patch", str(trip), "alpha-house",
-            "--set", "max_occupancy=6",
-            "--set", "notes=checked by hand",
-            "--reason", "listing page",
+            "patch",
+            str(trip),
+            "alpha-house",
+            "--set",
+            "max_occupancy=6",
+            "--set",
+            "notes=checked by hand",
+            "--reason",
+            "listing page",
         ]
-    )  # fmt: skip
+    )
 
     listing = patch.load_listing(trip, "alpha-house")
     assert status == 0

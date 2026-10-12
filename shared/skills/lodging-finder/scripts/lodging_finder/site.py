@@ -552,9 +552,8 @@ def build_payload(
             merged.update(by_slug.get(listing.slug, {}))
         return merged
 
-    ordered = sorted(
-        evaluated, key=lambda ev: (ev.card.rejected, -ev.card.match_score, ev.prop.slug)
-    )
+    by_card = {ev.card.slug: ev for ev in evaluated}
+    ordered = [by_card[card.slug] for card in rank([ev.card for ev in evaluated])]
     kept = [ev for ev in ordered if not ev.card.rejected]
     entries = [(ev.card, ev.facts) for ev in kept]
     capped = cap_per_complex(entries)
@@ -821,8 +820,3 @@ def build_report(
     # Keep the spec this report was built from, so a later edit can be compared with it
     atomic_write(root / "queue" / BUILT_SPEC_NAME, (root / SPEC_NAME).read_text(encoding="utf-8"))
     return path
-
-
-def rank_cards(evaluated: Sequence[Evaluated]) -> list[Scorecard]:
-    """Return scorecards ordered best first with rejected ones last."""
-    return rank([ev.card for ev in evaluated])
