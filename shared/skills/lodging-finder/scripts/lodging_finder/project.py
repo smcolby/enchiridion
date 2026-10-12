@@ -5,7 +5,17 @@ from pathlib import Path
 
 from lodging_finder.spec import Spec, load_spec
 
-PROJECT_DIRS = ("records", "patches", "screened", "searches", "queue", "site", "scripts")
+PROJECT_DIRS = (
+    "records",
+    "patches",
+    "verifications",
+    "measurements",
+    "screened",
+    "searches",
+    "queue",
+    "site",
+    "scripts",
+)
 NOTES_STUB = "# Regional notes\n"
 SPEC_NAME = "trip.yaml"
 NOTES_NAME = "regional-notes.md"

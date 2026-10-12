@@ -1,12 +1,16 @@
 """Command-line interface for the lodging-finder engine."""
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from lodging_finder import doctor
+from lodging_finder.check import check_project
+from lodging_finder.patch import add_patch
 from lodging_finder.project import SPEC_NAME, init_project
+from lodging_finder.records import RecordError
 from lodging_finder.spec import Spec, SpecError, load_spec
 
 
@@ -62,7 +66,35 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = commands.add_parser("check-spec", help="validate a trip spec and summarize it")
     check.add_argument("path", type=Path, help="a trip.yaml file or a trip project folder")
+
+    records = commands.add_parser("check-records", help="validate every record in a trip folder")
+    records.add_argument("folder", type=Path)
+
+    patch = commands.add_parser("patch", help="correct a listing record without editing JSON")
+    patch.add_argument("folder", type=Path)
+    patch.add_argument("slug")
+    patch.add_argument(
+        "--set",
+        dest="changes",
+        action="append",
+        default=[],
+        metavar="FIELD=JSON",
+        help="field to replace; the value is JSON, or plain text when it is not valid JSON",
+    )
+    patch.add_argument("--unset", action="append", default=[], metavar="FIELD")
+    patch.add_argument("--reason", required=True)
+    patch.add_argument("--by", default="")
     return parser
+
+
+def _parse_assignment(text: str) -> tuple[str, object]:
+    field, separator, raw = text.partition("=")
+    if not separator or not field:
+        raise ValueError(f"expected FIELD=VALUE, found {text!r}")
+    try:
+        return field, json.loads(raw)
+    except json.JSONDecodeError:
+        return field, raw
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -95,6 +127,31 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"error: {err}", file=sys.stderr)
             return 1
         print(format_spec_summary(spec))
+        return 0
+
+    if args.command == "check-records":
+        report = check_project(args.folder.expanduser())
+        counts = ", ".join(f"{count} {name}" for name, count in report.counts.items())
+        print(f"Checked {counts}")
+        for problem in report.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return 0 if report.ok else 1
+
+    if args.command == "patch":
+        try:
+            changes = dict(_parse_assignment(item) for item in args.changes)
+            add_patch(
+                args.folder.expanduser(),
+                args.slug,
+                changes=changes,
+                unset=args.unset,
+                reason=args.reason,
+                by=args.by,
+            )
+        except (OSError, ValueError, RecordError) as err:
+            print(f"error: {err}", file=sys.stderr)
+            return 1
+        print(f"Patched {args.slug}")
         return 0
 
     try:

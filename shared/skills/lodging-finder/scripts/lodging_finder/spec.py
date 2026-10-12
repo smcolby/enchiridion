@@ -8,12 +8,14 @@ never read here; values the engine needs are copied into the spec with a
 
 import datetime as dt
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from lodging_finder import schema
 
 MODES = ("foot", "bike", "car", "transit")
 MOVING_MODES = ("foot", "bike", "car")
@@ -90,7 +92,6 @@ GREEN_FRACTION = 5 / 6
 DEFAULT_WALK_KMH = 4.8
 DEFAULT_BIKE_KMH = 15.0
 
-_ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _OSM_RE = re.compile(r"^[a-z_:]+=[^\s=]+$")
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _WEEKDAYS = (
@@ -102,7 +103,6 @@ _WEEKDAYS = (
     "saturday",
     "sunday",
 )
-_REQUIRED: Any = object()
 
 
 class SpecError(ValueError):
@@ -143,6 +143,11 @@ class Trip:
     def arrival_weekday(self) -> str:
         """Lowercase weekday name of the arrival date."""
         return _WEEKDAYS[self.arrival.weekday()]
+
+    @property
+    def departure_weekday(self) -> str:
+        """Lowercase weekday name of the departure date."""
+        return _WEEKDAYS[self.departure.weekday()]
 
 
 @dataclass(frozen=True)
@@ -548,134 +553,13 @@ class Spec:
         return self.propose_tags().tags
 
 
-class _Problems:
-    """Collect problems with their paths."""
-
-    def __init__(self) -> None:
-        self.items: list[str] = []
-
-    def add(self, path: str, message: str) -> None:
-        self.items.append(f"{path}: {message}")
-
-
-def _join(path: str, key: str | int) -> str:
-    if isinstance(key, int):
-        return f"{path}[{key}]"
-    return f"{path}.{key}" if path else key
-
-
-def _mapping(
-    problems: _Problems,
-    value: Any,
-    path: str,
-    allowed: Sequence[str],
-    required: Sequence[str] = (),
-) -> dict[str, Any]:
-    if value is None:
-        value = {}
-    if not isinstance(value, dict):
-        problems.add(path, f"expected a mapping, found {type(value).__name__}")
-        return {}
-    for key in value:
-        if key not in allowed:
-            problems.add(_join(path, str(key)), f"unknown key; allowed keys: {', '.join(allowed)}")
-    for key in required:
-        if key not in value or value[key] is None:
-            problems.add(_join(path, key), "required")
-    return value
-
-
-def _sequence(problems: _Problems, value: Any, path: str) -> list[Any]:
-    if value is None:
-        return []
-    if not isinstance(value, list):
-        problems.add(path, f"expected a list, found {type(value).__name__}")
-        return []
-    return value
-
-
-def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
-def _coerce_date(value: Any) -> dt.date | None:
-    if isinstance(value, dt.datetime):
-        return None
-    if isinstance(value, dt.date):
-        return value
-    if isinstance(value, str):
-        try:
-            return dt.date.fromisoformat(value)
-        except ValueError:
-            return None
-    return None
-
-
-_KINDS: dict[str, tuple[Callable[[Any], bool], str]] = {
-    "str": (lambda v: isinstance(v, str) and v.strip() != "", "a non-empty string"),
-    "int": (lambda v: isinstance(v, int) and not isinstance(v, bool), "a whole number"),
-    "num": (_is_number, "a number"),
-    "bool": (lambda v: isinstance(v, bool), "true or false"),
-    "date": (lambda v: _coerce_date(v) is not None, "a date such as 2027-08-16"),
-}
-
-
-def _read(
-    problems: _Problems,
-    mapping: Mapping[str, Any],
-    key: str,
-    path: str,
-    kind: str,
-    default: Any = _REQUIRED,
-) -> Any:
-    where = _join(path, key)
-    value = mapping.get(key)
-    if value is None:
-        if default is _REQUIRED:
-            if key not in mapping:
-                problems.add(where, "required")
-            else:
-                problems.add(where, "must not be empty")
-            return None
-        return default
-    check, expected = _KINDS[kind]
-    if not check(value):
-        problems.add(where, f"expected {expected}, found {value!r}")
-        return default if default is not _REQUIRED else None
-    if kind == "date":
-        return _coerce_date(value)
-    return value
-
-
-def _choice(
-    problems: _Problems,
-    mapping: Mapping[str, Any],
-    key: str,
-    path: str,
-    choices: Sequence[str],
-    default: Any = _REQUIRED,
-) -> Any:
-    value = _read(problems, mapping, key, path, "str", default)
-    if value is not None and value is not default and value not in choices:
-        problems.add(_join(path, key), f"expected one of {', '.join(choices)}, found {value!r}")
-        return default if default is not _REQUIRED else None
-    return value
-
-
-def _identifier(problems: _Problems, value: Any, path: str) -> str:
-    if not isinstance(value, str) or not _ID_RE.match(value):
-        problems.add(path, f"id must be lowercase letters, digits and underscores, found {value!r}")
-        return ""
-    return value
-
-
-def _parse_trip(problems: _Problems, raw: Any) -> Trip:
+def _parse_trip(problems: schema.Problems, raw: Any) -> Trip:
     path = "trip"
     keys = ("name", "arrival", "departure", "check_arrival_day", "month_booking_ok")
-    data = _mapping(problems, raw, path, keys, ("name", "arrival", "departure"))
-    name = _read(problems, data, "name", path, "str") or ""
-    arrival = _read(problems, data, "arrival", path, "date")
-    departure = _read(problems, data, "departure", path, "date")
+    data = schema.mapping(problems, raw, path, keys, ("name", "arrival", "departure"))
+    name = schema.read(problems, data, "name", path, "str") or ""
+    arrival = schema.read(problems, data, "arrival", path, "date")
+    departure = schema.read(problems, data, "departure", path, "date")
     if arrival and departure and departure <= arrival:
         problems.add("trip.departure", "must be after trip.arrival")
     placeholder = dt.date.min
@@ -683,47 +567,50 @@ def _parse_trip(problems: _Problems, raw: Any) -> Trip:
         name=name,
         arrival=arrival or placeholder,
         departure=departure or placeholder,
-        check_arrival_day=_read(problems, data, "check_arrival_day", path, "bool", True),
-        month_booking_ok=_read(problems, data, "month_booking_ok", path, "bool", False),
+        check_arrival_day=schema.read(problems, data, "check_arrival_day", path, "bool", True),
+        month_booking_ok=schema.read(problems, data, "month_booking_ok", path, "bool", False),
     )
 
 
-def _parse_group(problems: _Problems, raw: Any, path: str) -> Group:
+def _parse_group(problems: schema.Problems, raw: Any, path: str) -> Group:
     keys = ("id", "label", "adults", "children", "infants", "sleeping")
-    data = _mapping(problems, raw, path, keys, ("id", "adults", "sleeping"))
-    group_id = _identifier(problems, data.get("id"), _join(path, "id"))
-    adults = _read(problems, data, "adults", path, "int")
-    infants = _read(problems, data, "infants", path, "int", 0)
+    data = schema.mapping(problems, raw, path, keys, ("id", "adults", "sleeping"))
+    group_id = schema.identifier(problems, data.get("id"), schema.join(path, "id"))
+    adults = schema.read(problems, data, "adults", path, "int")
+    infants = schema.read(problems, data, "infants", path, "int", 0)
     children: list[int] = []
-    for index, age in enumerate(_sequence(problems, data.get("children"), _join(path, "children"))):
+    for index, age in enumerate(
+        schema.sequence(problems, data.get("children"), schema.join(path, "children"))
+    ):
         if not isinstance(age, int) or isinstance(age, bool) or not 0 <= age < ADULT_AGE:
             problems.add(
-                _join(_join(path, "children"), index), f"expected an age under 18, found {age!r}"
+                schema.join(schema.join(path, "children"), index),
+                f"expected an age under 18, found {age!r}",
             )
         else:
             children.append(age)
     for label, value in (("adults", adults), ("infants", infants)):
         if isinstance(value, int) and value < 0:
-            problems.add(_join(path, label), "must not be negative")
+            problems.add(schema.join(path, label), "must not be negative")
 
-    sleeping_path = _join(path, "sleeping")
-    sleeping = _mapping(
+    sleeping_path = schema.join(path, "sleeping")
+    sleeping = schema.mapping(
         problems, data.get("sleeping"), sleeping_path, ("beds", "cot", "note"), ("beds",)
     )
     beds: list[int] = []
     for index, size in enumerate(
-        _sequence(problems, sleeping.get("beds"), _join(sleeping_path, "beds"))
+        schema.sequence(problems, sleeping.get("beds"), schema.join(sleeping_path, "beds"))
     ):
         if not isinstance(size, int) or isinstance(size, bool) or size < 1:
             problems.add(
-                _join(_join(sleeping_path, "beds"), index),
+                schema.join(schema.join(sleeping_path, "beds"), index),
                 f"expected a bed size of 1 or more, found {size!r}",
             )
         else:
             beds.append(size)
 
     # A cot takes one child, so it adds a sleeping place; infants are not counted
-    cot = _read(problems, sleeping, "cot", sleeping_path, "bool", False)
+    cot = schema.read(problems, sleeping, "cot", sleeping_path, "bool", False)
     people = (adults or 0) + len(children)
     places = sum(beds) + (1 if cot else 0)
     if beds and places < people:
@@ -733,23 +620,23 @@ def _parse_group(problems: _Problems, raw: Any, path: str) -> Group:
         )
     return Group(
         id=group_id,
-        label=_read(problems, data, "label", path, "str", group_id),
+        label=schema.read(problems, data, "label", path, "str", group_id),
         adults=adults or 0,
         children=tuple(children),
         infants=infants or 0,
         beds=tuple(beds),
         cot=cot,
-        note=_read(problems, sleeping, "note", sleeping_path, "str", ""),
+        note=schema.read(problems, sleeping, "note", sleeping_path, "str", ""),
     )
 
 
-def _parse_party(problems: _Problems, raw: Any) -> Party:
+def _parse_party(problems: schema.Problems, raw: Any) -> Party:
     path = "party"
     keys = ("groups", "mobility", "count_infants", "deduction_people", "bed_equivalents")
-    data = _mapping(problems, raw, path, keys, ("groups",))
+    data = schema.mapping(problems, raw, path, keys, ("groups",))
     groups = [
-        _parse_group(problems, item, _join(_join(path, "groups"), index))
-        for index, item in enumerate(_sequence(problems, data.get("groups"), "party.groups"))
+        _parse_group(problems, item, schema.join(schema.join(path, "groups"), index))
+        for index, item in enumerate(schema.sequence(problems, data.get("groups"), "party.groups"))
     ]
     if not groups and "groups" in data:
         problems.add("party.groups", "needs at least one group")
@@ -760,10 +647,10 @@ def _parse_party(problems: _Problems, raw: Any) -> Party:
         seen.add(group.id)
 
     mobility: list[str] = []
-    for index, item in enumerate(_sequence(problems, data.get("mobility"), "party.mobility")):
+    for index, item in enumerate(schema.sequence(problems, data.get("mobility"), "party.mobility")):
         if item not in MOBILITY:
             problems.add(
-                _join("party.mobility", index),
+                schema.join("party.mobility", index),
                 f"expected one of {', '.join(MOBILITY)}, found {item!r}",
             )
         else:
@@ -771,42 +658,43 @@ def _parse_party(problems: _Problems, raw: Any) -> Party:
 
     equivalents: list[BedEquivalent] = []
     for index, item in enumerate(
-        _sequence(problems, data.get("bed_equivalents"), "party.bed_equivalents")
+        schema.sequence(problems, data.get("bed_equivalents"), "party.bed_equivalents")
     ):
-        eq_path = _join("party.bed_equivalents", index)
-        entry = _mapping(
+        eq_path = schema.join("party.bed_equivalents", index)
+        entry = schema.mapping(
             problems, item, eq_path, ("name", "sleeps", "source"), ("name", "sleeps", "source")
         )
-        sleeps = _read(problems, entry, "sleeps", eq_path, "int", 0)
+        sleeps = schema.read(problems, entry, "sleeps", eq_path, "int", 0)
         if entry and sleeps < 1:
-            problems.add(_join(eq_path, "sleeps"), "must be 1 or more")
+            problems.add(schema.join(eq_path, "sleeps"), "must be 1 or more")
         equivalents.append(
             BedEquivalent(
-                name=_read(problems, entry, "name", eq_path, "str", ""),
+                name=schema.read(problems, entry, "name", eq_path, "str", ""),
                 sleeps=sleeps,
-                source=_read(problems, entry, "source", eq_path, "str", ""),
+                source=schema.read(problems, entry, "source", eq_path, "str", ""),
             )
         )
     return Party(
         groups=tuple(groups),
         mobility=tuple(mobility),
-        count_infants=_read(problems, data, "count_infants", path, "bool", False),
-        deduction_people=_choice(
+        count_infants=schema.read(problems, data, "count_infants", path, "bool", False),
+        deduction_people=schema.choice(
             problems, data, "deduction_people", path, DEDUCTION_PEOPLE, "adults"
         ),
         bed_equivalents=tuple(equivalents),
     )
 
 
-def _parse_travel(problems: _Problems, raw: Any) -> Travel:
+def _parse_travel(problems: schema.Problems, raw: Any) -> Travel:
     path = "travel"
     keys = ("modes", "transit_use", "drive_up_required", "walk_kmh", "bike_kmh", "minutes")
-    data = _mapping(problems, raw, path, keys, ("modes",))
+    data = schema.mapping(problems, raw, path, keys, ("modes",))
     modes: list[str] = []
-    for index, item in enumerate(_sequence(problems, data.get("modes"), "travel.modes")):
+    for index, item in enumerate(schema.sequence(problems, data.get("modes"), "travel.modes")):
         if item not in MODES:
             problems.add(
-                _join("travel.modes", index), f"expected one of {', '.join(MODES)}, found {item!r}"
+                schema.join("travel.modes", index),
+                f"expected one of {', '.join(MODES)}, found {item!r}",
             )
         elif item not in modes:
             modes.append(item)
@@ -814,7 +702,7 @@ def _parse_travel(problems: _Problems, raw: Any) -> Travel:
         problems.add("travel.modes", "needs at least one mode")
 
     # Transit needs an answer on how much it is used, and only then
-    transit_use = _choice(problems, data, "transit_use", path, TRANSIT_USES, None)
+    transit_use = schema.choice(problems, data, "transit_use", path, TRANSIT_USES, None)
     if "transit" in modes and transit_use is None:
         problems.add(
             "travel.transit_use",
@@ -825,13 +713,15 @@ def _parse_travel(problems: _Problems, raw: Any) -> Travel:
 
     # Defaults cover only the modes the party uses, so drive limits drop out without a car
     minutes = {mode: DEFAULT_MINUTES[mode] for mode in MOVING_MODES if mode in modes}
-    overrides = _mapping(problems, data.get("minutes"), "travel.minutes", MOVING_MODES)
+    overrides = schema.mapping(problems, data.get("minutes"), "travel.minutes", MOVING_MODES)
     for mode, value in overrides.items():
         if mode not in modes:
-            problems.add(_join("travel.minutes", mode), f"given but {mode} is not in travel.modes")
+            problems.add(
+                schema.join("travel.minutes", mode), f"given but {mode} is not in travel.modes"
+            )
         elif not isinstance(value, int) or isinstance(value, bool) or value < 1:
             problems.add(
-                _join("travel.minutes", mode),
+                schema.join("travel.minutes", mode),
                 f"expected whole minutes of 1 or more, found {value!r}",
             )
         else:
@@ -839,14 +729,14 @@ def _parse_travel(problems: _Problems, raw: Any) -> Travel:
     return Travel(
         modes=tuple(modes),
         transit_use=transit_use,
-        drive_up_required=_read(problems, data, "drive_up_required", path, "bool", False),
-        walk_kmh=_read(problems, data, "walk_kmh", path, "num", DEFAULT_WALK_KMH),
-        bike_kmh=_read(problems, data, "bike_kmh", path, "num", DEFAULT_BIKE_KMH),
+        drive_up_required=schema.read(problems, data, "drive_up_required", path, "bool", False),
+        walk_kmh=schema.read(problems, data, "walk_kmh", path, "num", DEFAULT_WALK_KMH),
+        bike_kmh=schema.read(problems, data, "bike_kmh", path, "num", DEFAULT_BIKE_KMH),
         minutes=minutes,
     )
 
 
-def _parse_tax(problems: _Problems, raw: Any, path: str) -> TaxRule:
+def _parse_tax(problems: schema.Problems, raw: Any, path: str) -> TaxRule:
     keys = (
         "id",
         "kind",
@@ -857,54 +747,57 @@ def _parse_tax(problems: _Problems, raw: Any, path: str) -> TaxRule:
         "placeholder",
         "source",
     )
-    data = _mapping(problems, raw, path, keys, ("id", "kind", "amount", "source"))
-    kind = _choice(problems, data, "kind", path, TAX_KINDS, "percent")
+    data = schema.mapping(problems, raw, path, keys, ("id", "kind", "amount", "source"))
+    kind = schema.choice(problems, data, "kind", path, TAX_KINDS, "percent")
     base = None
     if kind == "percent":
-        base = _choice(problems, data, "base", path, TAX_BASES)
+        base = schema.choice(problems, data, "base", path, TAX_BASES)
     elif "base" in data:
-        problems.add(_join(path, "base"), "only percent rules take a base")
+        problems.add(schema.join(path, "base"), "only percent rules take a base")
     exempt = data.get("exempt_under_age")
     if exempt is not None and kind != "per_person_night":
         problems.add(
-            _join(path, "exempt_under_age"), "only per_person_night rules take an age exemption"
+            schema.join(path, "exempt_under_age"),
+            "only per_person_night rules take an age exemption",
         )
         exempt = None
     elif exempt is not None and (
         not isinstance(exempt, int) or isinstance(exempt, bool) or exempt < 0
     ):
-        problems.add(_join(path, "exempt_under_age"), f"expected an age, found {exempt!r}")
+        problems.add(schema.join(path, "exempt_under_age"), f"expected an age, found {exempt!r}")
         exempt = None
-    amount = _read(problems, data, "amount", path, "num", 0.0)
+    amount = schema.read(problems, data, "amount", path, "num", 0.0)
     if amount < 0:
-        problems.add(_join(path, "amount"), "must not be negative")
+        problems.add(schema.join(path, "amount"), "must not be negative")
     return TaxRule(
-        id=_identifier(problems, data.get("id"), _join(path, "id")),
+        id=schema.identifier(problems, data.get("id"), schema.join(path, "id")),
         kind=kind,
         amount=float(amount),
         base=base,
         exempt_under_age=exempt,
-        included_in_headline=_read(problems, data, "included_in_headline", path, "bool", False),
-        placeholder=_read(problems, data, "placeholder", path, "bool", False),
-        source=_read(problems, data, "source", path, "str", ""),
+        included_in_headline=schema.read(
+            problems, data, "included_in_headline", path, "bool", False
+        ),
+        placeholder=schema.read(problems, data, "placeholder", path, "bool", False),
+        source=schema.read(problems, data, "source", path, "str", ""),
     )
 
 
-def _parse_budget(problems: _Problems, raw: Any, trip: Trip, party: Party) -> Budget:
+def _parse_budget(problems: schema.Problems, raw: Any, trip: Trip, party: Party) -> Budget:
     path = "budget"
     keys = ("currency", "limit", "green_cutoff", "taxes", "deductions", "passes", "exchange_rates")
-    data = _mapping(problems, raw, path, keys, ("currency", "limit"))
-    currency = _read(problems, data, "currency", path, "str", "")
+    data = schema.mapping(problems, raw, path, keys, ("currency", "limit"))
+    currency = schema.read(problems, data, "currency", path, "str", "")
     if currency and not _CURRENCY_RE.match(currency):
         problems.add(
             "budget.currency", f"expected a three-letter code such as EUR, found {currency!r}"
         )
 
-    limit = _mapping(
+    limit = schema.mapping(
         problems, data.get("limit"), "budget.limit", ("amount", "unit"), ("amount", "unit")
     )
-    amount = _read(problems, limit, "amount", "budget.limit", "num", 0.0)
-    unit = _choice(problems, limit, "unit", "budget.limit", LIMIT_UNITS, "per_stay")
+    amount = schema.read(problems, limit, "amount", "budget.limit", "num", 0.0)
+    unit = schema.choice(problems, limit, "unit", "budget.limit", LIMIT_UNITS, "per_stay")
     if limit and amount <= 0:
         problems.add("budget.limit.amount", "must be above zero")
 
@@ -928,7 +821,7 @@ def _parse_budget(problems: _Problems, raw: Any, trip: Trip, party: Party) -> Bu
     green = data.get("green_cutoff")
     if green is None:
         green_cutoff = round(total * GREEN_FRACTION, 2)
-    elif not _is_number(green) or not 0 < green < total:
+    elif not schema.is_number(green) or not 0 < green < total:
         problems.add(
             "budget.green_cutoff",
             f"expected a number between 0 and the total limit {total:g}, found {green!r}",
@@ -938,23 +831,23 @@ def _parse_budget(problems: _Problems, raw: Any, trip: Trip, party: Party) -> Bu
         green_cutoff = float(green)
 
     taxes = [
-        _parse_tax(problems, item, _join("budget.taxes", index))
-        for index, item in enumerate(_sequence(problems, data.get("taxes"), "budget.taxes"))
+        _parse_tax(problems, item, schema.join("budget.taxes", index))
+        for index, item in enumerate(schema.sequence(problems, data.get("taxes"), "budget.taxes"))
     ]
 
     ded_path = "budget.deductions"
-    deductions = _mapping(problems, data.get("deductions"), ded_path, (*MEALS, "passes"))
+    deductions = schema.mapping(problems, data.get("deductions"), ded_path, (*MEALS, "passes"))
     meal_rates = {}
     for meal in MEALS:
         if meal in deductions:
-            rate = _read(problems, deductions, meal, ded_path, "num", 0.0)
+            rate = schema.read(problems, deductions, meal, ded_path, "num", 0.0)
             if rate < 0:
-                problems.add(_join(ded_path, meal), "must not be negative")
+                problems.add(schema.join(ded_path, meal), "must not be negative")
             meal_rates[meal] = float(rate)
     passes = []
-    for index, item in enumerate(_sequence(problems, data.get("passes"), "budget.passes")):
-        pass_path = _join("budget.passes", index)
-        entry = _mapping(
+    for index, item in enumerate(schema.sequence(problems, data.get("passes"), "budget.passes")):
+        pass_path = schema.join("budget.passes", index)
+        entry = schema.mapping(
             problems,
             item,
             pass_path,
@@ -963,41 +856,43 @@ def _parse_budget(problems: _Problems, raw: Any, trip: Trip, party: Party) -> Bu
         )
         passes.append(
             Pass(
-                id=_identifier(problems, entry.get("id"), _join(pass_path, "id")),
-                label=_read(problems, entry, "label", pass_path, "str", entry.get("id") or ""),
-                price=float(_read(problems, entry, "price", pass_path, "num", 0.0)),
-                per=_choice(problems, entry, "per", pass_path, PASS_UNITS, "person"),
-                source=_read(problems, entry, "source", pass_path, "str", ""),
+                id=schema.identifier(problems, entry.get("id"), schema.join(pass_path, "id")),
+                label=schema.read(
+                    problems, entry, "label", pass_path, "str", entry.get("id") or ""
+                ),
+                price=float(schema.read(problems, entry, "price", pass_path, "num", 0.0)),
+                per=schema.choice(problems, entry, "per", pass_path, PASS_UNITS, "person"),
+                source=schema.read(problems, entry, "source", pass_path, "str", ""),
             )
         )
 
     rates = []
     for index, item in enumerate(
-        _sequence(problems, data.get("exchange_rates"), "budget.exchange_rates")
+        schema.sequence(problems, data.get("exchange_rates"), "budget.exchange_rates")
     ):
-        rate_path = _join("budget.exchange_rates", index)
-        entry = _mapping(
+        rate_path = schema.join("budget.exchange_rates", index)
+        entry = schema.mapping(
             problems,
             item,
             rate_path,
             ("currency", "rate", "date", "source"),
             ("currency", "rate", "date"),
         )
-        rate_currency = _read(problems, entry, "currency", rate_path, "str", "")
+        rate_currency = schema.read(problems, entry, "currency", rate_path, "str", "")
         if rate_currency and not _CURRENCY_RE.match(rate_currency):
             problems.add(
-                _join(rate_path, "currency"),
+                schema.join(rate_path, "currency"),
                 f"expected a three-letter code, found {rate_currency!r}",
             )
-        rate = _read(problems, entry, "rate", rate_path, "num", 0.0)
+        rate = schema.read(problems, entry, "rate", rate_path, "num", 0.0)
         if entry and rate <= 0:
-            problems.add(_join(rate_path, "rate"), "must be above zero")
+            problems.add(schema.join(rate_path, "rate"), "must be above zero")
         rates.append(
             ExchangeRate(
                 currency=rate_currency,
                 rate=float(rate),
-                date=_read(problems, entry, "date", rate_path, "date", dt.date.min),
-                source=_read(
+                date=schema.read(problems, entry, "date", rate_path, "date", dt.date.min),
+                source=schema.read(
                     problems,
                     entry,
                     "source",
@@ -1015,14 +910,14 @@ def _parse_budget(problems: _Problems, raw: Any, trip: Trip, party: Party) -> Bu
         green_cutoff=green_cutoff,
         taxes=tuple(taxes),
         meal_rates=meal_rates,
-        card_rule=_choice(problems, deductions, "passes", ded_path, PASS_RULES, "none"),
+        card_rule=schema.choice(problems, deductions, "passes", ded_path, PASS_RULES, "none"),
         passes=tuple(passes),
         exchange_rates=tuple(rates),
     )
 
 
-def _parse_factors(problems: _Problems, raw: Any, travel: Travel) -> dict[str, Factor]:
-    data = _mapping(problems, raw, "factors", BUILTIN_FACTORS)
+def _parse_factors(problems: schema.Problems, raw: Any, travel: Travel) -> dict[str, Factor]:
+    data = schema.mapping(problems, raw, "factors", BUILTIN_FACTORS)
     factors: dict[str, Factor] = {}
     for name in BUILTIN_FACTORS:
         if name == "transit":
@@ -1032,7 +927,7 @@ def _parse_factors(problems: _Problems, raw: Any, travel: Travel) -> dict[str, F
             enabled = True
             weight = DEFAULT_WEIGHTS[name]
         setting = data.get(name)
-        path = _join("factors", name)
+        path = schema.join("factors", name)
 
         # Accept on or off shorthand (YAML reads bare off as false) or a mapping
         if setting is None:
@@ -1046,20 +941,20 @@ def _parse_factors(problems: _Problems, raw: Any, travel: Travel) -> dict[str, F
                 problems.add(path, "transit is not in travel.modes")
             enabled = enabled and setting == "on"
         else:
-            entry = _mapping(problems, setting, path, ("enabled", "weight"))
-            on = _read(problems, entry, "enabled", path, "bool", True)
+            entry = schema.mapping(problems, setting, path, ("enabled", "weight"))
+            on = schema.read(problems, entry, "enabled", path, "bool", True)
             if on and name == "transit" and not enabled:
                 problems.add(path, "transit is not in travel.modes")
             enabled = enabled and on
             if "weight" in entry:
-                weight = float(_read(problems, entry, "weight", path, "num", weight))
+                weight = float(schema.read(problems, entry, "weight", path, "num", weight))
                 if weight < 0:
-                    problems.add(_join(path, "weight"), "must not be negative")
+                    problems.add(schema.join(path, "weight"), "must not be negative")
         factors[name] = Factor(name, enabled, weight)
     return factors
 
 
-def _parse_features(problems: _Problems, raw: Any, travel: Travel) -> dict[str, Feature]:
+def _parse_features(problems: schema.Problems, raw: Any, travel: Travel) -> dict[str, Feature]:
     features: dict[str, Feature] = {}
 
     # Always measure restaurants and groceries, with defaults per travel mode
@@ -1069,19 +964,23 @@ def _parse_features(problems: _Problems, raw: Any, travel: Travel) -> dict[str, 
         }
         features[name] = Feature(name, FOOD_LABELS[name], FOOD_OSM[name], None, minutes, True)
 
-    for index, item in enumerate(_sequence(problems, raw, "features")):
-        path = _join("features", index)
-        data = _mapping(problems, item, path, ("id", "label", "osm", "point", "minutes"), ("id",))
-        feature_id = _identifier(problems, data.get("id"), _join(path, "id"))
+    for index, item in enumerate(schema.sequence(problems, raw, "features")):
+        path = schema.join("features", index)
+        data = schema.mapping(
+            problems, item, path, ("id", "label", "osm", "point", "minutes"), ("id",)
+        )
+        feature_id = schema.identifier(problems, data.get("id"), schema.join(path, "id"))
         builtin = features.get(feature_id)
         if feature_id in features and not builtin:
-            problems.add(_join(path, "id"), f"duplicate feature id {feature_id!r}")
+            problems.add(schema.join(path, "id"), f"duplicate feature id {feature_id!r}")
 
         osm: list[str] = []
-        for tag_index, tag in enumerate(_sequence(problems, data.get("osm"), _join(path, "osm"))):
+        for tag_index, tag in enumerate(
+            schema.sequence(problems, data.get("osm"), schema.join(path, "osm"))
+        ):
             if not isinstance(tag, str) or not _OSM_RE.match(tag):
                 problems.add(
-                    _join(_join(path, "osm"), tag_index),
+                    schema.join(schema.join(path, "osm"), tag_index),
                     f"expected a key=value map tag, found {tag!r}",
                 )
             else:
@@ -1092,14 +991,15 @@ def _parse_features(problems: _Problems, raw: Any, travel: Travel) -> dict[str, 
             if (
                 isinstance(raw_point, list)
                 and len(raw_point) == 2
-                and all(_is_number(part) for part in raw_point)
+                and all(schema.is_number(part) for part in raw_point)
                 and -90 <= raw_point[0] <= 90
                 and -180 <= raw_point[1] <= 180
             ):
                 point = (float(raw_point[0]), float(raw_point[1]))
             else:
                 problems.add(
-                    _join(path, "point"), f"expected [latitude, longitude], found {raw_point!r}"
+                    schema.join(path, "point"),
+                    f"expected [latitude, longitude], found {raw_point!r}",
                 )
         if not builtin and not osm and point is None:
             problems.add(path, "needs osm tags or a point")
@@ -1108,20 +1008,23 @@ def _parse_features(problems: _Problems, raw: Any, travel: Travel) -> dict[str, 
 
         # Fall back through the feature's own minutes, then the trip's defaults
         base = dict(builtin.minutes) if builtin else dict(travel.minutes)
-        overrides = _mapping(problems, data.get("minutes"), _join(path, "minutes"), MOVING_MODES)
+        overrides = schema.mapping(
+            problems, data.get("minutes"), schema.join(path, "minutes"), MOVING_MODES
+        )
         for mode, value in overrides.items():
             if mode not in travel.modes:
                 problems.add(
-                    _join(_join(path, "minutes"), mode), f"given but {mode} is not in travel.modes"
+                    schema.join(schema.join(path, "minutes"), mode),
+                    f"given but {mode} is not in travel.modes",
                 )
             elif not isinstance(value, int) or isinstance(value, bool) or value < 1:
                 problems.add(
-                    _join(_join(path, "minutes"), mode),
+                    schema.join(schema.join(path, "minutes"), mode),
                     f"expected whole minutes of 1 or more, found {value!r}",
                 )
             else:
                 base[mode] = value
-        label = _read(
+        label = schema.read(
             problems, data, "label", path, "str", builtin.label if builtin else feature_id
         )
         features[feature_id] = Feature(
@@ -1135,16 +1038,16 @@ def _parse_features(problems: _Problems, raw: Any, travel: Travel) -> dict[str, 
     return features
 
 
-def _parse_areas(problems: _Problems, raw: Any) -> dict[str, Area]:
+def _parse_areas(problems: schema.Problems, raw: Any) -> dict[str, Area]:
     areas: dict[str, Area] = {}
-    for index, item in enumerate(_sequence(problems, raw, "areas")):
-        path = _join("areas", index)
-        data = _mapping(
+    for index, item in enumerate(schema.sequence(problems, raw, "areas")):
+        path = schema.join("areas", index)
+        data = schema.mapping(
             problems, item, path, ("id", "label", "relation", "polygon", "source"), ("id", "source")
         )
-        area_id = _identifier(problems, data.get("id"), _join(path, "id"))
+        area_id = schema.identifier(problems, data.get("id"), schema.join(path, "id"))
         if area_id in areas:
-            problems.add(_join(path, "id"), f"duplicate area id {area_id!r}")
+            problems.add(schema.join(path, "id"), f"duplicate area id {area_id!r}")
 
         relation = data.get("relation")
         polygon: list[tuple[float, float]] = []
@@ -1156,64 +1059,67 @@ def _parse_areas(problems: _Problems, raw: Any) -> dict[str, Area]:
         if relation is not None and (
             not isinstance(relation, int) or isinstance(relation, bool) or relation < 1
         ):
-            problems.add(_join(path, "relation"), f"expected a relation id, found {relation!r}")
+            problems.add(
+                schema.join(path, "relation"), f"expected a relation id, found {relation!r}"
+            )
             relation = None
         if raw_polygon is not None:
-            points = _sequence(problems, raw_polygon, _join(path, "polygon"))
+            points = schema.sequence(problems, raw_polygon, schema.join(path, "polygon"))
             for point in points:
                 if (
                     isinstance(point, list)
                     and len(point) == 2
-                    and all(_is_number(part) for part in point)
+                    and all(schema.is_number(part) for part in point)
                 ):
                     polygon.append((float(point[0]), float(point[1])))
                 else:
                     problems.add(
-                        _join(path, "polygon"),
+                        schema.join(path, "polygon"),
                         f"expected [latitude, longitude] pairs, found {point!r}",
                     )
                     break
             if len(polygon) < 3:
-                problems.add(_join(path, "polygon"), "needs at least three points")
+                problems.add(schema.join(path, "polygon"), "needs at least three points")
         areas[area_id] = Area(
             area_id,
-            _read(problems, data, "label", path, "str", area_id),
+            schema.read(problems, data, "label", path, "str", area_id),
             relation,
             tuple(polygon),
-            _read(problems, data, "source", path, "str", ""),
+            schema.read(problems, data, "source", path, "str", ""),
         )
     return areas
 
 
-def _parse_levels(problems: _Problems, raw: Any, path: str) -> tuple[Level, ...]:
+def _parse_levels(problems: schema.Problems, raw: Any, path: str) -> tuple[Level, ...]:
     levels = []
     labels: set[str] = set()
-    for index, item in enumerate(_sequence(problems, raw, path)):
-        level_path = _join(path, index)
-        data = _mapping(
+    for index, item in enumerate(schema.sequence(problems, raw, path)):
+        level_path = schema.join(path, index)
+        data = schema.mapping(
             problems, item, level_path, ("label", "class", "points", "reject"), ("label", "class")
         )
-        label = _read(problems, data, "label", level_path, "str", "")
+        label = schema.read(problems, data, "label", level_path, "str", "")
         if label.lower() == "unknown":
             problems.add(
-                _join(level_path, "label"), "unknown is always available; do not list it as a level"
+                schema.join(level_path, "label"),
+                "unknown is always available; do not list it as a level",
             )
         if label in labels:
-            problems.add(_join(level_path, "label"), f"duplicate level {label!r}")
+            problems.add(schema.join(level_path, "label"), f"duplicate level {label!r}")
         labels.add(label)
         levels.append(
             Level(
                 label=label,
-                cls=_choice(problems, data, "class", level_path, LEVEL_CLASSES, "okay"),
-                points=float(_read(problems, data, "points", level_path, "num", 0.0)),
-                reject=_read(problems, data, "reject", level_path, "bool", False),
+                cls=schema.choice(problems, data, "class", level_path, LEVEL_CLASSES, "okay"),
+                points=float(schema.read(problems, data, "points", level_path, "num", 0.0)),
+                reject=schema.read(problems, data, "reject", level_path, "bool", False),
             )
         )
     return tuple(levels)
 
 
-def _parse_scoring(problems: _Problems, raw: Any, path: str, measure: str) -> Scoring:
-    data = _mapping(problems, raw, path, ("steps", "linear"))
+def _parse_scoring(problems: schema.Problems, raw: Any, path: str, measure: str) -> Scoring:
+    data = schema.mapping(problems, raw, path, ("steps", "linear"))
     if ("steps" in data) == ("linear" in data):
         problems.add(path, "give exactly one of steps or linear")
         return Scoring()
@@ -1222,30 +1128,34 @@ def _parse_scoring(problems: _Problems, raw: Any, path: str, measure: str) -> Sc
         if not (
             isinstance(pair, dict)
             and set(pair) == {"best", "worst"}
-            and all(_is_number(value) for value in pair.values())
+            and all(schema.is_number(value) for value in pair.values())
         ):
-            problems.add(_join(path, "linear"), "expected a mapping with numeric best and worst")
+            problems.add(
+                schema.join(path, "linear"), "expected a mapping with numeric best and worst"
+            )
             return Scoring()
         if pair["best"] == pair["worst"]:
-            problems.add(_join(path, "linear"), "best and worst must differ")
+            problems.add(schema.join(path, "linear"), "best and worst must differ")
             return Scoring()
         return Scoring(linear=(float(pair["best"]), float(pair["worst"])))
 
     steps = []
-    for index, item in enumerate(_sequence(problems, data["steps"], _join(path, "steps"))):
-        step_path = _join(_join(path, "steps"), index)
-        entry = _mapping(
+    for index, item in enumerate(
+        schema.sequence(problems, data["steps"], schema.join(path, "steps"))
+    ):
+        step_path = schema.join(schema.join(path, "steps"), index)
+        entry = schema.mapping(
             problems, item, step_path, ("limit", "class", "points"), ("limit", "class")
         )
         steps.append(
             Step(
-                limit=float(_read(problems, entry, "limit", step_path, "num", 0.0)),
-                cls=_choice(problems, entry, "class", step_path, LEVEL_CLASSES, "okay"),
-                points=float(_read(problems, entry, "points", step_path, "num", 0.0)),
+                limit=float(schema.read(problems, entry, "limit", step_path, "num", 0.0)),
+                cls=schema.choice(problems, entry, "class", step_path, LEVEL_CLASSES, "okay"),
+                points=float(schema.read(problems, entry, "points", step_path, "num", 0.0)),
             )
         )
     if len(steps) < 2:
-        problems.add(_join(path, "steps"), "needs at least two steps")
+        problems.add(schema.join(path, "steps"), "needs at least two steps")
 
     # Nearest values improve downward, so limits ascend; counts improve upward, so they descend
     limits = [step.limit for step in steps]
@@ -1253,7 +1163,7 @@ def _parse_scoring(problems: _Problems, raw: Any, path: str, measure: str) -> Sc
     ordered = sorted(limits) if ascending else sorted(limits, reverse=True)
     if limits != ordered or len(set(limits)) != len(limits):
         direction = "ascending" if ascending else "descending"
-        problems.add(_join(path, "steps"), f"limits must be unique and {direction}")
+        problems.add(schema.join(path, "steps"), f"limits must be unique and {direction}")
     return Scoring(steps=tuple(steps))
 
 
@@ -1274,7 +1184,7 @@ _RULE_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 
 
-def _parse_criterion(problems: _Problems, raw: Any, path: str) -> Criterion:
+def _parse_criterion(problems: schema.Problems, raw: Any, path: str) -> Criterion:
     keys = (
         "id",
         "kind",
@@ -1287,71 +1197,76 @@ def _parse_criterion(problems: _Problems, raw: Any, path: str) -> Criterion:
         "when",
         "unless",
     )
-    data = _mapping(problems, raw, path, keys, ("id", "kind"))
-    criterion_id = _identifier(problems, data.get("id"), _join(path, "id"))
-    kind = _choice(problems, data, "kind", path, CRITERION_KINDS, "off")
+    data = schema.mapping(problems, raw, path, keys, ("id", "kind"))
+    criterion_id = schema.identifier(problems, data.get("id"), schema.join(path, "id"))
+    kind = schema.choice(problems, data, "kind", path, CRITERION_KINDS, "off")
     allowed, required = _RULE_KEYS[kind]
-    rule_path = _join(path, "rule")
-    rule = _mapping(problems, data.get("rule"), rule_path, allowed, required)
+    rule_path = schema.join(path, "rule")
+    rule = schema.mapping(problems, data.get("rule"), rule_path, allowed, required)
 
     # Check the rule values that name other things or carry numbers
     if kind == "check":
-        _choice(problems, rule, "check", rule_path, BUILTIN_CHECKS, "availability")
+        schema.choice(problems, rule, "check", rule_path, BUILTIN_CHECKS, "availability")
     elif kind == "deduction":
-        _choice(problems, rule, "meal", rule_path, (*MEALS, "pass"), "breakfast")
+        schema.choice(problems, rule, "meal", rule_path, (*MEALS, "pass"), "breakfast")
     elif kind == "judged":
-        _read(problems, rule, "claim", rule_path, "str", "")
+        schema.read(problems, rule, "claim", rule_path, "str", "")
     elif kind == "area":
-        _read(problems, rule, "inside", rule_path, "bool", True)
+        schema.read(problems, rule, "inside", rule_path, "bool", True)
     elif kind == "distance_to":
-        measure = _choice(problems, rule, "measure", rule_path, ("nearest", "count"), "nearest")
-        _choice(problems, rule, "mode", rule_path, MODES, "foot")
+        measure = schema.choice(
+            problems, rule, "measure", rule_path, ("nearest", "count"), "nearest"
+        )
+        schema.choice(problems, rule, "mode", rule_path, MODES, "foot")
         if measure == "count" and "within_minutes" not in rule:
-            problems.add(_join(rule_path, "within_minutes"), "required for a count measure")
+            problems.add(schema.join(rule_path, "within_minutes"), "required for a count measure")
         if measure == "nearest" and "within_minutes" in rule:
             problems.add(
-                _join(rule_path, "within_minutes"), "only a count measure takes within_minutes"
+                schema.join(rule_path, "within_minutes"),
+                "only a count measure takes within_minutes",
             )
-        if "max_minutes" in rule and not _is_number(rule["max_minutes"]):
-            problems.add(_join(rule_path, "max_minutes"), "expected minutes")
+        if "max_minutes" in rule and not schema.is_number(rule["max_minutes"]):
+            problems.add(schema.join(rule_path, "max_minutes"), "expected minutes")
     elif kind == "distance_away":
-        checks = _sequence(problems, rule.get("checks"), _join(rule_path, "checks"))
+        checks = schema.sequence(problems, rule.get("checks"), schema.join(rule_path, "checks"))
         if "checks" in rule and not checks:
-            problems.add(_join(rule_path, "checks"), "needs at least one check")
+            problems.add(schema.join(rule_path, "checks"), "needs at least one check")
         for index, item in enumerate(checks):
-            check_path = _join(_join(rule_path, "checks"), index)
-            entry = _mapping(
+            check_path = schema.join(schema.join(rule_path, "checks"), index)
+            entry = schema.mapping(
                 problems,
                 item,
                 check_path,
                 ("feature", "radius_m", "max_count"),
                 ("feature", "radius_m"),
             )
-            radius = _read(problems, entry, "radius_m", check_path, "num", 0)
+            radius = schema.read(problems, entry, "radius_m", check_path, "num", 0)
             if entry and radius <= 0:
-                problems.add(_join(check_path, "radius_m"), "must be above zero")
-            count = _read(problems, entry, "max_count", check_path, "int", 0)
+                problems.add(schema.join(check_path, "radius_m"), "must be above zero")
+            count = schema.read(problems, entry, "max_count", check_path, "int", 0)
             if count < 0:
-                problems.add(_join(check_path, "max_count"), "must not be negative")
+                problems.add(schema.join(check_path, "max_count"), "must not be negative")
 
     # Levels, scoring, and weight apply to some kinds only
-    levels = _parse_levels(problems, data.get("levels"), _join(path, "levels"))
+    levels = _parse_levels(problems, data.get("levels"), schema.join(path, "levels"))
     if kind == "graded" and len(levels) < 2:
-        problems.add(_join(path, "levels"), "a graded amenity needs at least two levels")
+        problems.add(schema.join(path, "levels"), "a graded amenity needs at least two levels")
     if levels and kind not in ("graded", "judged", "display"):
-        problems.add(_join(path, "levels"), f"{kind} criteria take no levels")
+        problems.add(schema.join(path, "levels"), f"{kind} criteria take no levels")
     if any(level.reject for level in levels) and kind == "display":
-        problems.add(_join(path, "levels"), "display criteria cannot rule out listings")
+        problems.add(schema.join(path, "levels"), "display criteria cannot rule out listings")
 
     scoring = None
     if "scoring" in data:
         if kind != "distance_to":
-            problems.add(_join(path, "scoring"), "only distance_to criteria take a scoring rule")
+            problems.add(
+                schema.join(path, "scoring"), "only distance_to criteria take a scoring rule"
+            )
         else:
             scoring = _parse_scoring(
                 problems,
                 data["scoring"],
-                _join(path, "scoring"),
+                schema.join(path, "scoring"),
                 str(rule.get("measure", "nearest")),
             )
 
@@ -1361,20 +1276,20 @@ def _parse_criterion(problems: _Problems, raw: Any, path: str) -> Criterion:
     unscored = ("display", "deduction", "off", "check")
     if kind in unscored:
         if "weight" in data:
-            problems.add(_join(path, "weight"), f"{kind} criteria are not scored")
+            problems.add(schema.join(path, "weight"), f"{kind} criteria are not scored")
         weight = 0.0
     else:
-        weight = float(_read(problems, data, "weight", path, "num", DEFAULT_CRITERION_WEIGHT))
+        weight = float(schema.read(problems, data, "weight", path, "num", DEFAULT_CRITERION_WEIGHT))
         if weight < 0:
-            problems.add(_join(path, "weight"), "must not be negative")
+            problems.add(schema.join(path, "weight"), "must not be negative")
 
     gate_kinds = ("check", "distance_to", "distance_away", "area")
     if "required" in data and kind not in gate_kinds:
         problems.add(
-            _join(path, "required"),
+            schema.join(path, "required"),
             "only check, distance and area criteria can be required; use reject on levels",
         )
-    required_flag = _read(problems, data, "required", path, "bool", kind == "check")
+    required_flag = schema.read(problems, data, "required", path, "bool", kind == "check")
 
     # A condition names another criterion; its levels are checked once all are parsed
     condition = None
@@ -1382,22 +1297,24 @@ def _parse_criterion(problems: _Problems, raw: Any, path: str) -> Criterion:
         problems.add(path, "give when or unless, not both")
     for mode in ("when", "unless"):
         if mode in data:
-            cond_path = _join(path, mode)
-            entry = _mapping(
+            cond_path = schema.join(path, mode)
+            entry = schema.mapping(
                 problems, data[mode], cond_path, ("criterion", "levels"), ("criterion", "levels")
             )
             labels = [
                 item
-                for item in _sequence(problems, entry.get("levels"), _join(cond_path, "levels"))
+                for item in schema.sequence(
+                    problems, entry.get("levels"), schema.join(cond_path, "levels")
+                )
                 if isinstance(item, str)
             ]
             condition = Condition(
-                mode, _read(problems, entry, "criterion", cond_path, "str", ""), tuple(labels)
+                mode, schema.read(problems, entry, "criterion", cond_path, "str", ""), tuple(labels)
             )
     return Criterion(
         id=criterion_id,
         kind=kind,
-        label=_read(problems, data, "label", path, "str", criterion_id),
+        label=schema.read(problems, data, "label", path, "str", criterion_id),
         rule=rule,
         weight=weight,
         required=required_flag,
@@ -1408,7 +1325,7 @@ def _parse_criterion(problems: _Problems, raw: Any, path: str) -> Criterion:
 
 
 def _check_references(
-    problems: _Problems,
+    problems: schema.Problems,
     criteria: Sequence[Criterion],
     features: Mapping[str, Feature],
     areas: Mapping[str, Area],
@@ -1416,39 +1333,41 @@ def _check_references(
 ) -> None:
     by_id: dict[str, Criterion] = {}
     for index, criterion in enumerate(criteria):
-        path = _join("criteria", index)
+        path = schema.join("criteria", index)
         if criterion.id in BUILTIN_FACTORS:
             problems.add(
-                _join(path, "id"), f"{criterion.id!r} is a built-in factor; choose another id"
+                schema.join(path, "id"), f"{criterion.id!r} is a built-in factor; choose another id"
             )
         if criterion.id in by_id:
-            problems.add(_join(path, "id"), f"duplicate criterion id {criterion.id!r}")
+            problems.add(schema.join(path, "id"), f"duplicate criterion id {criterion.id!r}")
         by_id[criterion.id] = criterion
 
     for index, criterion in enumerate(criteria):
-        path = _join(_join("criteria", index), "rule")
+        path = schema.join(schema.join("criteria", index), "rule")
         rule = criterion.rule
         if criterion.kind == "distance_to":
             if rule.get("feature") not in features:
-                problems.add(_join(path, "feature"), f"unknown feature {rule.get('feature')!r}")
+                problems.add(
+                    schema.join(path, "feature"), f"unknown feature {rule.get('feature')!r}"
+                )
             mode = rule.get("mode")
             if mode and mode not in travel.modes:
-                problems.add(_join(path, "mode"), f"{mode} is not in travel.modes")
+                problems.add(schema.join(path, "mode"), f"{mode} is not in travel.modes")
         elif criterion.kind == "distance_away":
             for check_index, check in enumerate(rule.get("checks") or []):
                 feature = check.get("feature") if isinstance(check, dict) else None
                 if feature not in features:
                     problems.add(
-                        _join(_join(path, "checks"), check_index) + ".feature",
+                        schema.join(schema.join(path, "checks"), check_index) + ".feature",
                         f"unknown feature {feature!r}",
                     )
         elif criterion.kind == "area" and rule.get("area") not in areas:
-            problems.add(_join(path, "area"), f"unknown area {rule.get('area')!r}")
+            problems.add(schema.join(path, "area"), f"unknown area {rule.get('area')!r}")
 
         condition = criterion.condition
         if condition:
             target = by_id.get(condition.criterion)
-            cond_path = _join(_join("criteria", index), condition.mode)
+            cond_path = schema.join(schema.join("criteria", index), condition.mode)
             if target is None:
                 problems.add(cond_path, f"unknown criterion {condition.criterion!r}")
             elif target.id == criterion.id:
@@ -1458,32 +1377,33 @@ def _check_references(
                 for label in condition.levels:
                     if known and label not in known:
                         problems.add(
-                            _join(cond_path, "levels"), f"{label!r} is not a level of {target.id}"
+                            schema.join(cond_path, "levels"),
+                            f"{label!r} is not a level of {target.id}",
                         )
 
 
-def _parse_display(problems: _Problems, raw: Any) -> Display:
-    data = _mapping(problems, raw, "display", ("tags", "photo_strip", "show"))
+def _parse_display(problems: schema.Problems, raw: Any) -> Display:
+    data = schema.mapping(problems, raw, "display", ("tags", "photo_strip", "show"))
     tags = None
     if "tags" in data:
         tags = []
-        for index, item in enumerate(_sequence(problems, data["tags"], "display.tags")):
+        for index, item in enumerate(schema.sequence(problems, data["tags"], "display.tags")):
             if not isinstance(item, str):
-                problems.add(_join("display.tags", index), f"expected an id, found {item!r}")
+                problems.add(schema.join("display.tags", index), f"expected an id, found {item!r}")
             elif item in tags:
-                problems.add(_join("display.tags", index), f"duplicate tag {item!r}")
+                problems.add(schema.join("display.tags", index), f"duplicate tag {item!r}")
             else:
                 tags.append(item)
         if len(tags) > MAX_TAGS:
             problems.add("display.tags", f"at most {MAX_TAGS} tags, found {len(tags)}")
-    strip = _read(problems, data, "photo_strip", "display", "int", 0)
+    strip = schema.read(problems, data, "photo_strip", "display", "int", 0)
     if strip < 0:
         problems.add("display.photo_strip", "must not be negative")
     show = []
-    for index, item in enumerate(_sequence(problems, data.get("show"), "display.show")):
+    for index, item in enumerate(schema.sequence(problems, data.get("show"), "display.show")):
         if item not in DISPLAY_EXTRAS:
             problems.add(
-                _join("display.show", index),
+                schema.join("display.show", index),
                 f"expected one of {', '.join(DISPLAY_EXTRAS)}, found {item!r}",
             )
         else:
@@ -1493,11 +1413,11 @@ def _parse_display(problems: _Problems, raw: Any) -> Display:
     )
 
 
-def _strings(problems: _Problems, raw: Any, path: str) -> tuple[str, ...]:
-    items = _sequence(problems, raw, path)
+def _strings(problems: schema.Problems, raw: Any, path: str) -> tuple[str, ...]:
+    items = schema.sequence(problems, raw, path)
     for index, item in enumerate(items):
         if not isinstance(item, str):
-            problems.add(_join(path, index), f"expected text, found {item!r}")
+            problems.add(schema.join(path, index), f"expected text, found {item!r}")
     return tuple(item for item in items if isinstance(item, str))
 
 
@@ -1534,8 +1454,8 @@ def parse_spec(raw: Any) -> Spec:
     SpecError
         If any part of the spec is invalid. The error lists every problem.
     """
-    problems = _Problems()
-    data = _mapping(problems, raw, "spec", _TOP_LEVEL, ("trip", "party", "travel", "budget"))
+    problems = schema.Problems()
+    data = schema.mapping(problems, raw, "spec", _TOP_LEVEL, ("trip", "party", "travel", "budget"))
     trip = _parse_trip(problems, data.get("trip"))
     party = _parse_party(problems, data.get("party"))
     travel = _parse_travel(problems, data.get("travel"))
@@ -1544,14 +1464,14 @@ def parse_spec(raw: Any) -> Spec:
     features = _parse_features(problems, data.get("features"), travel)
     areas = _parse_areas(problems, data.get("areas"))
     criteria = [
-        _parse_criterion(problems, item, _join("criteria", index))
-        for index, item in enumerate(_sequence(problems, data.get("criteria"), "criteria"))
+        _parse_criterion(problems, item, schema.join("criteria", index))
+        for index, item in enumerate(schema.sequence(problems, data.get("criteria"), "criteria"))
     ]
     _check_references(problems, criteria, features, areas, travel)
     display = _parse_display(problems, data.get("display"))
 
-    sources = _mapping(problems, data.get("sources"), "sources", ("include", "avoid"))
-    output = _mapping(problems, data.get("output"), "output", ("language", "audience"))
+    sources = schema.mapping(problems, data.get("sources"), "sources", ("include", "avoid"))
+    output = schema.mapping(problems, data.get("output"), "output", ("language", "audience"))
     spec = Spec(
         trip=trip,
         party=party,
@@ -1564,8 +1484,8 @@ def parse_spec(raw: Any) -> Spec:
         display=display,
         include_sources=_strings(problems, sources.get("include"), "sources.include"),
         avoid_sources=_strings(problems, sources.get("avoid"), "sources.avoid"),
-        language=_read(problems, output, "language", "output", "str", "en"),
-        audience=_read(problems, output, "audience", "output", "str", "self"),
+        language=schema.read(problems, output, "language", "output", "str", "en"),
+        audience=schema.read(problems, output, "audience", "output", "str", "self"),
         raw=data if isinstance(data, dict) else {},
     )
 
@@ -1575,7 +1495,7 @@ def parse_spec(raw: Any) -> Spec:
         for index, tag in enumerate(display.tags):
             if tag not in eligible:
                 problems.add(
-                    _join("display.tags", index),
+                    schema.join("display.tags", index),
                     f"{tag!r} does not qualify for a tag; "
                     f"qualifying ids: {', '.join(sorted(eligible))}",
                 )
