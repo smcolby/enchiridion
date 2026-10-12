@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from lodging_finder import cli, merge, nearby, project, records, transit
+from lodging_finder import cli, merge, nearby, project, records, routing, transit
+from lodging_finder.net import NetError
 from lodging_finder.routing import Point, build_graph
 from lodging_finder.spec import parse_spec
 from lodging_support import (
@@ -206,6 +207,38 @@ def test_a_location_off_the_walking_graph_is_not_searched(tmp_path: Path) -> Non
 
     assert result["restaurants"].detail["searched"]["foot"] is False
     assert result["restaurants"].value is None
+
+
+def test_routing_servers_answer_when_the_map_data_service_is_down(tmp_path: Path) -> None:
+    def down(request: Any) -> Any:
+        raise NetError("curl failed for overpass-api.de with exit status 28")
+
+    routes = [
+        ("way[highway]", down),
+        ("nwr(around", {"elements": [{"type": "node", "id": 5001, "lat": LAT, "lon": LNG}]}),
+        # 1,040 m at the default 80 m per minute
+        ("routed-foot", {"code": "Ok", "distances": [[0, 1040.0]]}),
+        ("osrm", {"code": "Ok", "durations": [[0, 120]]}),
+    ]
+    transport = FakeTransport(routes)
+    fetcher, _, _ = make_fetcher(tmp_path, transport)
+    location = records.Location(LAT, LNG, "house", "card")
+
+    result = {m.measure: m for m in nearby.measure_location(_spec(), "a", location, fetcher, NOW)}
+
+    assert result["restaurants"].detail["minutes"]["foot"] == pytest.approx(13.0)
+    assert result["restaurants"].detail["searched"]["foot"] is True
+    assert transport.count("routed-foot") >= 1
+
+
+def test_routed_minutes_use_the_spec_pace_on_the_route_length(tmp_path: Path) -> None:
+    routes = [("routed-bike", {"code": "Ok", "distances": [[0, 1300.0, None]]})]
+    fetcher, _, _ = make_fetcher(tmp_path, FakeTransport(routes))
+    points = [Point(10.0, 20.0, "a", "node/1"), Point(11.0, 21.0, "b", "node/2")]
+
+    minutes = routing.routed_minutes(fetcher, "bike", 13.0, (LAT, LNG), points)
+
+    assert minutes == [pytest.approx(6.0), None]
 
 
 # Running over a project

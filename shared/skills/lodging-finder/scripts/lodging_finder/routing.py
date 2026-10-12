@@ -359,6 +359,57 @@ def minutes_to_points(
     return results
 
 
+def routed_minutes(
+    fetcher: Fetcher,
+    mode: str,
+    speed_kmh: float,
+    origin: tuple[float, float],
+    points: Sequence[Point],
+) -> list[float | None]:
+    """Return walking or cycling minutes from the OSM community routing servers.
+
+    Parameters
+    ----------
+    fetcher : Fetcher
+        Cached fetcher.
+    mode : str
+        ``foot`` or ``bike``.
+    speed_kmh : float
+        Pace from the spec. The route length is divided by it, so results match
+        the graph's pace rather than the server's own profile speed.
+    origin : tuple of float
+        Latitude and longitude of the listing.
+    points : sequence of Point
+        Destinations, sent in chunks of 100.
+
+    Returns
+    -------
+    list of float or None
+        Minutes along the routed path, None where no route was found.
+    """
+    minutes: list[float | None] = []
+    meters_per_minute = speed_kmh * 1000 / 60
+    for start in range(0, len(points), OSRM_CHUNK):
+        chunk = points[start : start + OSRM_CHUNK]
+        coords = ";".join(
+            [f"{origin[1]:.6f},{origin[0]:.6f}", *(f"{p.lng:.6f},{p.lat:.6f}" for p in chunk)]
+        )
+        response = fetcher.service(
+            f"routed-{mode}",
+            path=f"/table/v1/driving/{coords}",
+            params={"sources": 0, "annotations": "distance"},
+            kind="osrm",
+        )
+        data = response.json()
+        if data.get("code") != "Ok":
+            raise ValueError(f"Routing server returned {data.get('code')!r}")
+        minutes.extend(
+            None if value is None else value / meters_per_minute
+            for value in data["distances"][0][1:]
+        )
+    return minutes
+
+
 def drive_minutes(
     fetcher: Fetcher, origin: tuple[float, float], points: Sequence[Point]
 ) -> list[float | None]:

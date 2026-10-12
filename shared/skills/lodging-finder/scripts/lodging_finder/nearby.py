@@ -17,7 +17,7 @@ from lodging_finder import features, routing, transit
 from lodging_finder.geo import haversine_m
 from lodging_finder.locking import atomic_write, file_lock
 from lodging_finder.merge import Property
-from lodging_finder.net import Fetcher
+from lodging_finder.net import Fetcher, HostUnresolvable, NetError
 from lodging_finder.records import (
     PRECISIONS,
     Listing,
@@ -36,6 +36,7 @@ MAX_RADIUS_M = 25_000.0
 CAR_M_PER_MINUTE = 1_000.0
 SEARCH_FACTOR = 2.0
 OSRM_CANDIDATES = 25
+ROUTED_MODES = ("foot", "bike")
 PLACE_DETAIL_LIMIT = 5
 
 
@@ -200,14 +201,23 @@ def _minutes_by_mode(
     places: Sequence[Point],
     modes: Sequence[str],
     limits: Mapping[str, float],
+    speeds: Mapping[str, float],
 ) -> tuple[dict[str, list[float | None]], dict[str, bool]]:
     result: dict[str, list[float | None]] = {}
     searched: dict[str, bool] = {}
     for mode in modes:
-        if mode == "car":
+        if mode == "car" or (
+            mode in ROUTED_MODES
+            and places
+            and (graphs.get(mode) is None or graphs[mode].snap(*origin) is None)
+        ):
+            # Route the nearest candidates remotely when no graph can answer
             ordered = sorted(places, key=lambda p: haversine_m(*origin, p.lat, p.lng))
             nearest = ordered[:OSRM_CANDIDATES]
-            times = routing.drive_minutes(fetcher, origin, nearest) if nearest else []
+            if mode == "car":
+                times = routing.drive_minutes(fetcher, origin, nearest) if nearest else []
+            else:
+                times = routing.routed_minutes(fetcher, mode, speeds[mode], origin, nearest)
             by_osm = {
                 point.osm or id(point): time for point, time in zip(nearest, times, strict=True)
             }
@@ -296,7 +306,13 @@ def measure_location(
             if mode == "foot" and with_transit:
                 stop_reach = transit.REACH_MINUTES * transit.WALK_REACH_FACTOR
                 reach = max(reach, stop_reach * spec.travel.walk_kmh * 1000 / 60)
-            graphs[mode] = routing.load_graph(fetcher, *origin, mode, speed, reach)
+            # Fall back to remote routing when the map data service stays down
+            try:
+                graphs[mode] = routing.load_graph(fetcher, *origin, mode, speed, reach)
+            except HostUnresolvable:
+                raise
+            except NetError:
+                graphs.pop(mode, None)
 
     places_cache: dict[str, list[Point]] = {}
     measurements: list[Measurement] = []
@@ -308,7 +324,7 @@ def measure_location(
             )
         places = places_cache[plan.feature]
         minutes, searched = _minutes_by_mode(
-            fetcher, graphs, origin, places, plan.modes, plan.limits
+            fetcher, graphs, origin, places, plan.modes, plan.limits, speeds
         )
         detail: dict[str, Any] = {**base_detail, "searched": searched, "places_found": len(places)}
         if feature.grade is not None:
@@ -343,10 +359,24 @@ def measure_location(
             Measurement(slug, plan.name, value, unit, "nearby", location.precision, now, detail)
         )
     measurements.extend(features.measure_geometry(spec, slug, location, fetcher, now, graphs))
-    if with_transit:
+    if with_transit and "foot" in graphs:
         measurements.append(
             transit.measure_transit(
                 slug, location, fetcher, graphs["foot"], now, spec.travel.walk_kmh
+            )
+        )
+    elif with_transit:
+        reason = "the walking graph could not be fetched, so stop distances are unknown"
+        measurements.append(
+            Measurement(
+                slug,
+                "transit",
+                None,
+                "minutes",
+                "nearby",
+                location.precision,
+                now,
+                {**base_detail, "reason": reason},
             )
         )
     return measurements

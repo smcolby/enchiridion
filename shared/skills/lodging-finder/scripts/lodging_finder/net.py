@@ -5,7 +5,7 @@ per kind of data in a user-level folder shared across trips, with a lifetime for
 each kind. A lock file holds per-host pacing across processes, so parallel
 agents together stay within a service's limits.
 
-Map services (Overpass, Nominatim, Photon, OSRM)
+Map services (Overpass, Nominatim, Photon, OSRM, the OSM foot and bike routers)
 back off and rotate servers on "too many requests" responses, server errors, and
 timeouts. Booking sites stop and report on rate limits and
 challenge pages, and a host that will not resolve stops with a clear message.
@@ -109,6 +109,8 @@ SERVICES = {
         Service("nominatim", ("https://nominatim.openstreetmap.org/search",), gap=1.1),
         Service("photon", ("https://photon.komoot.io/api/",), gap=0.6),
         Service("osrm", ("https://router.project-osrm.org",), gap=1.05),
+        Service("routed-foot", ("https://routing.openstreetmap.de/routed-foot",), gap=1.05),
+        Service("routed-bike", ("https://routing.openstreetmap.de/routed-bike",), gap=1.05),
         Service("elevation", ("https://api.open-meteo.com/v1/elevation",), gap=0.3),
         Service("climate", ("https://archive-api.open-meteo.com/v1/archive",), gap=0.5),
     )
