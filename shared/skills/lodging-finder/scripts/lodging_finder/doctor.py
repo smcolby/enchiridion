@@ -1,8 +1,9 @@
 """Check that the Python environment can run the lodging-finder engine."""
 
 import importlib.util
+import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 MIN_PYTHON = (3, 11)
@@ -50,6 +51,7 @@ def module_available(name: str) -> bool:
 def run_checks(
     available: Callable[[str], bool] = module_available,
     version: tuple[int, int] | None = None,
+    environ: Mapping[str, str] | None = None,
 ) -> list[Check]:
     """Run every environment check.
 
@@ -59,6 +61,8 @@ def run_checks(
         Reports whether a module name can be imported. Defaults to the real import system.
     version : tuple of int, optional
         Interpreter ``(major, minor)``. Defaults to the running interpreter.
+    environ : mapping, optional
+        Environment variables. Defaults to ``os.environ``.
 
     Returns
     -------
@@ -95,6 +99,20 @@ def run_checks(
         found = available(module)
         detail = f"found ({purpose})" if found else f"missing, {purpose} unavailable; {EXTRA_HINT}"
         checks.append(Check(label, found, False, detail))
+
+    # Map services ask for a user agent that names the tool and a contact
+    env = os.environ if environ is None else environ
+    contact = env.get("LODGING_FINDER_CONTACT", "").strip()
+    checks.append(
+        Check(
+            "Contact",
+            bool(contact),
+            False,
+            f"found ({contact})"
+            if contact
+            else "missing; set LODGING_FINDER_CONTACT to an email or URL for the user agent",
+        )
+    )
     return checks
 
 

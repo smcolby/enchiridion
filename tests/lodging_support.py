@@ -1,6 +1,7 @@
 """Builders shared by the lodging-finder tests."""
 
 import copy
+import json
 from typing import Any
 
 from lodging_finder.spec import Spec, parse_spec
@@ -111,3 +112,104 @@ def verdict_dict(criterion: str, level: str, **fields: Any) -> dict[str, Any]:
     }
     raw.update(fields)
     return raw
+
+
+class Seq:
+    """Answers a route gives one per request, the last repeating."""
+
+    def __init__(self, *answers: Any) -> None:
+        self.answers = answers
+
+
+class FakeTransport:
+    """A transport that answers requests from a route table.
+
+    Each route is ``(needle, answer)``. The first route whose needle appears in
+    the request URL or form data answers. An answer is a ``RawResponse``, a
+    JSON-able value, text, a callable taking the request, or a ``Seq`` consumed
+    one item per request. An unmatched request fails the test.
+    """
+
+    def __init__(self, routes: list[tuple[str, Any]]) -> None:
+        self.routes = routes
+        self.calls: list[Any] = []
+        self._counts: dict[int, int] = {}
+
+    def __call__(self, request: Any) -> Any:
+        from lodging_finder.net import RawResponse
+
+        self.calls.append(request)
+        haystack = request.url + "\n" + (request.data or "")
+        for index, (needle, answer) in enumerate(self.routes):
+            if needle not in haystack:
+                continue
+            if isinstance(answer, Seq):
+                position = self._counts.get(index, 0)
+                self._counts[index] = position + 1
+                answer = answer.answers[min(position, len(answer.answers) - 1)]
+            if callable(answer):
+                answer = answer(request)
+            if isinstance(answer, RawResponse):
+                return answer
+            if isinstance(answer, (dict, list)):
+                answer = json.dumps(answer)
+            return RawResponse(200, str(answer).encode())
+        raise AssertionError(f"no route for {request.url} {request.data!r}")
+
+    def count(self, needle: str) -> int:
+        """Return how many requests matched a needle."""
+        return sum(1 for call in self.calls if needle in call.url + (call.data or ""))
+
+
+def make_fetcher(tmp_path: Any, transport: Any, start: float = 1_800_000_000.0) -> Any:
+    """Return a fetcher over a temp cache with a fake clock, and its sleep log.
+
+    Returns
+    -------
+    tuple
+        ``(fetcher, sleeps, clock)`` where ``clock`` is a one-item list holding
+        the current time so tests can advance it.
+    """
+    from lodging_finder.net import Cache, Fetcher
+
+    sleeps: list[float] = []
+    clock = [start]
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock[0] += seconds
+
+    fetcher = Fetcher(
+        Cache(tmp_path / "cache"),
+        transport,
+        sleep=sleep,
+        now=lambda: clock[0],
+        agent="lodging-finder/test",
+    )
+    return fetcher, sleeps, clock
+
+
+def street(
+    first_id: int,
+    count: int,
+    lat: float,
+    lng: float,
+    tags: dict[str, str],
+    step: float = 0.0009,
+) -> list[dict[str, Any]]:
+    """Return nodes and one way along a north-south line.
+
+    Nodes are about 100 m apart at the default step, and the way id is
+    ``first_id + 1000``.
+    """
+    nodes = [
+        {"type": "node", "id": first_id + index, "lat": lat + index * step, "lon": lng}
+        for index in range(count)
+    ]
+    way = {
+        "type": "way",
+        "id": first_id + 1000,
+        "nodes": [node["id"] for node in nodes],
+        "tags": tags,
+    }
+    return [*nodes, way]

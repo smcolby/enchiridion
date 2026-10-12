@@ -1,11 +1,11 @@
 """Group listings that describe the same property, and flag duplicates after corrections."""
 
-import math
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlsplit
 
+from lodging_finder.geo import haversine_m
 from lodging_finder.records import Listing
 from lodging_finder.spec import Spec
 
@@ -30,7 +30,6 @@ _IGNORED_PARAMS = frozenset(
 )  # fmt: skip
 
 _UNIT_RE = re.compile(r"(?<!\d)\d{2,4}(?!\d)")
-_EARTH_RADIUS_M = 6_371_000
 
 
 @dataclass(frozen=True)
@@ -118,11 +117,7 @@ def distance_m(a: Listing, b: Listing) -> float | None:
     """Return the great-circle distance in meters, or None without both locations."""
     if a.location is None or b.location is None:
         return None
-    lat1, lat2 = math.radians(a.location.lat), math.radians(b.location.lat)
-    dlat = lat2 - lat1
-    dlng = math.radians(b.location.lng - a.location.lng)
-    h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlng / 2) ** 2
-    return 2 * _EARTH_RADIUS_M * math.asin(math.sqrt(h))
+    return haversine_m(a.location.lat, a.location.lng, b.location.lat, b.location.lng)
 
 
 def same_property(a: Listing, b: Listing, stop_words: frozenset[str] = GENERIC_WORDS) -> bool:

@@ -20,6 +20,7 @@ and `weather: false`.
 | `trip.arrival`, `trip.departure` | ISO dates. The departure date is the last day, so nights are the difference |
 | `trip.check_arrival_day` | Check each listing's arrival-day rule against the arrival weekday. Default true |
 | `trip.month_booking_ok` | Accept a month booking when the minimum stay exceeds the trip. Default false |
+| `trip.country` | Two-letter country code that limits geocoding. Leave out for no limit |
 
 ## Party
 

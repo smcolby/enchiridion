@@ -77,11 +77,21 @@ def test_main_init_reports_a_non_empty_folder(
 
 
 def test_doctor_passes_when_required_modules_exist() -> None:
-    checks = doctor.run_checks(available=_only("yaml"), version=(3, 11))
+    checks = doctor.run_checks(available=_only("yaml"), version=(3, 11), environ={})
 
     assert doctor.exit_code(checks) == 0
     optional = {check.name: check.ok for check in checks if not check.required}
-    assert optional == {"Playwright": False, "Pillow": False}
+    assert optional == {"Playwright": False, "Pillow": False, "Contact": False}
+
+
+def test_doctor_reports_the_user_agent_contact() -> None:
+    environ = {"LODGING_FINDER_CONTACT": "trips@example.org"}
+
+    checks = doctor.run_checks(available=_only("yaml"), version=(3, 11), environ=environ)
+
+    contact = next(check for check in checks if check.name == "Contact")
+    assert contact.ok
+    assert "trips@example.org" in contact.detail
 
 
 def test_doctor_fails_without_pyyaml() -> None:

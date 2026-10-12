@@ -149,8 +149,22 @@ def test_food_by_car_is_good_for_a_car_only_party() -> None:
 
 
 def test_food_beyond_every_limit_is_poor_and_unmeasured_is_unknown() -> None:
-    far = [measurement_dict("alpha-house", "groceries", 40, detail={"minutes": {"car": 40}})]
-    none = [measurement_dict("alpha-house", "groceries", None, detail={"minutes": {"car": None}})]
+    far = [
+        measurement_dict(
+            "alpha-house",
+            "groceries",
+            None,
+            detail={"minutes": {"car": None}, "searched": {"car": True}},
+        )
+    ]
+    none = [
+        measurement_dict(
+            "alpha-house",
+            "groceries",
+            None,
+            detail={"minutes": {"car": None}, "searched": {"car": False}},
+        )
+    ]
 
     _, _, far_card = _card(spec_dict(), measurements=far)
     _, _, none_card = _card(spec_dict(), measurements=none)

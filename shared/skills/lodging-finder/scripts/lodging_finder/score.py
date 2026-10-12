@@ -115,8 +115,8 @@ def _food(
         return FactorResult(
             factor_id, label, "builtin", cls, cls, detail, CLASS_FRACTION[cls], weight
         )
-    measured = [raw.get(mode) for mode in limits]
-    if all(isinstance(value, (int, float)) for value in measured):
+    searched = measurement.detail.get("searched") or {}
+    if all(searched.get(mode) for mode in limits):
         return FactorResult(
             factor_id,
             label,

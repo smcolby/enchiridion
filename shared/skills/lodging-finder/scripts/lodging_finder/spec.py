@@ -133,6 +133,7 @@ class Trip:
     departure: dt.date
     check_arrival_day: bool
     month_booking_ok: bool
+    country: str | None = None
 
     @property
     def nights(self) -> int:
@@ -555,7 +556,7 @@ class Spec:
 
 def _parse_trip(problems: schema.Problems, raw: Any) -> Trip:
     path = "trip"
-    keys = ("name", "arrival", "departure", "check_arrival_day", "month_booking_ok")
+    keys = ("name", "arrival", "departure", "check_arrival_day", "month_booking_ok", "country")
     data = schema.mapping(problems, raw, path, keys, ("name", "arrival", "departure"))
     name = schema.read(problems, data, "name", path, "str") or ""
     arrival = schema.read(problems, data, "arrival", path, "date")
@@ -563,12 +564,17 @@ def _parse_trip(problems: schema.Problems, raw: Any) -> Trip:
     if arrival and departure and departure <= arrival:
         problems.add("trip.departure", "must be after trip.arrival")
     placeholder = dt.date.min
+    country = schema.read(problems, data, "country", path, "str", None)
+    if country is not None and not (len(country) == 2 and country.isalpha()):
+        problems.add("trip.country", f"expected a two-letter country code, found {country!r}")
+        country = None
     return Trip(
         name=name,
         arrival=arrival or placeholder,
         departure=departure or placeholder,
         check_arrival_day=schema.read(problems, data, "check_arrival_day", path, "bool", True),
         month_booking_ok=schema.read(problems, data, "month_booking_ok", path, "bool", False),
+        country=country.lower() if country else None,
     )
 
 

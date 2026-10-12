@@ -8,9 +8,13 @@ from pathlib import Path
 
 from lodging_finder import doctor
 from lodging_finder.check import check_project
-from lodging_finder.patch import add_patch
+from lodging_finder.geocode import geocode_listing
+from lodging_finder.merge import group_listings, merge_group, stop_words_for
+from lodging_finder.nearby import run_nearby
+from lodging_finder.net import Fetcher, NetError
+from lodging_finder.patch import add_patch, load_listings
 from lodging_finder.project import SPEC_NAME, init_project
-from lodging_finder.records import RecordError
+from lodging_finder.records import Location, RecordError
 from lodging_finder.spec import Spec, SpecError, load_spec
 
 
@@ -84,7 +88,29 @@ def build_parser() -> argparse.ArgumentParser:
     patch.add_argument("--unset", action="append", default=[], metavar="FIELD")
     patch.add_argument("--reason", required=True)
     patch.add_argument("--by", default="")
+
+    geocode = commands.add_parser("geocode", help="locate listings that have no coordinates")
+    geocode.add_argument("folder", type=Path)
+
+    nearby = commands.add_parser("nearby", help="measure food, groceries, and spec features")
+    nearby.add_argument("folder", type=Path)
+    nearby.add_argument("--refresh", action="store_true", help="measure every listing again")
+    nearby.add_argument("--only", nargs="*", default=[], metavar="SLUG")
     return parser
+
+
+def new_fetcher() -> Fetcher:
+    """Return the fetcher the network commands use; tests replace this."""
+    return Fetcher()
+
+
+def _location_value(location: Location) -> dict[str, object]:
+    return {
+        "lat": location.lat,
+        "lng": location.lng,
+        "precision": location.precision,
+        "source": location.source,
+    }
 
 
 def _parse_assignment(text: str) -> tuple[str, object]:
@@ -154,10 +180,78 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Patched {args.slug}")
         return 0
 
+    if args.command == "geocode":
+        return _geocode(args.folder.expanduser())
+
+    if args.command == "nearby":
+        return _nearby(args.folder.expanduser(), args.refresh, args.only)
+
     try:
         project = init_project(args.folder.expanduser())
     except FileExistsError as err:
         print(f"error: {err}", file=sys.stderr)
         return 1
     print(f"Created {project.root}")
+    return 0
+
+
+def _geocode(root: Path) -> int:
+    """Geocode every listing without coordinates and patch the result in."""
+    try:
+        spec = load_spec(root / SPEC_NAME)
+    except (OSError, SpecError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    listings, problems = load_listings(root)
+    for problem in problems:
+        print(f"  {problem}", file=sys.stderr)
+    fetcher = new_fetcher()
+    done = missed = 0
+    for listing in listings:
+        if listing.location is not None:
+            continue
+        try:
+            result = geocode_listing(listing, fetcher, spec.trip.country)
+        except NetError as err:
+            print(f"error: {err}", file=sys.stderr)
+            return 1
+        found = result.location
+        if found is None:
+            print(f"  {listing.slug}: {result.note}", file=sys.stderr)
+            missed += 1
+            continue
+        add_patch(
+            root,
+            listing.slug,
+            changes={"location": _location_value(found)},
+            reason=result.note,
+            by="lodging.py geocode",
+        )
+        done += 1
+    print(f"Located {done} listings, {missed} not found")
+    return 0 if not problems else 1
+
+
+def _nearby(root: Path, refresh: bool, only: list[str]) -> int:
+    """Measure listings and store the results."""
+    try:
+        spec = load_spec(root / SPEC_NAME)
+    except (OSError, SpecError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    listings, problems = load_listings(root)
+    for problem in problems:
+        print(f"  {problem}", file=sys.stderr)
+    properties = [merge_group(group) for group in group_listings(listings, stop_words_for(spec))]
+    try:
+        report = run_nearby(root, spec, properties, new_fetcher(), refresh=refresh, only=only)
+    except NetError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print(
+        f"Measured {len(report.scored)}, kept {len(report.kept)}, "
+        f"no location for {len(report.unlocated)}"
+    )
+    for slug in report.unlocated:
+        print(f"  {slug}: no coordinates; run geocode or add a location", file=sys.stderr)
     return 0

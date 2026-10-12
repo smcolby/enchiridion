@@ -931,3 +931,28 @@ def read_json(path: Path) -> Any:
         return json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as err:
         raise RecordError([f"{path}: not valid JSON ({err})"]) from err
+
+
+def measurement_to_dict(measurement: Measurement) -> dict[str, Any]:
+    """Return a measurement as a JSON-ready mapping.
+
+    Parameters
+    ----------
+    measurement : Measurement
+        The measurement to write.
+
+    Returns
+    -------
+    dict
+        Fields that `parse_measurement` reads back.
+    """
+    return {
+        "slug": measurement.slug,
+        "measure": measurement.measure,
+        "value": measurement.value,
+        "unit": measurement.unit,
+        "source": measurement.source,
+        "precision": measurement.precision,
+        "computed_at": measurement.computed_at.isoformat(timespec="seconds"),
+        "detail": dict(measurement.detail),
+    }
