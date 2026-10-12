@@ -32,6 +32,7 @@ from lodging_finder.spec import Spec, load_spec
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "report.html"
 COPY_NAME = "copy.yaml"
+BUILT_SPEC_NAME = "spec-built.yaml"
 REPORT_PATH = ("site", "index.html")
 TAG_DETAIL_LIMIT = 44
 MAX_PHOTO_BUDGET = 150_000
@@ -711,7 +712,8 @@ def attach_photos(
     count : int
         Photos per card; 0 removes photos.
     fetch : callable, optional
-        Returns a file's bytes for a URL. With None, photos stay as source URLs.
+        Returns a file's bytes for a URL. With None, photos are left out, because
+        the report stays self-contained and never links to remote images.
     total_budget : int, optional
         Largest total size of embedded photos in bytes.
 
@@ -721,11 +723,9 @@ def attach_photos(
         Number of photos embedded.
     """
     cards = payload["cards"]
-    if count <= 0:
+    if count <= 0 or fetch is None:
         for card in cards:
             card["photos"] = []
-        return 0
-    if fetch is None:
         return 0
     per_card = min(MAX_PHOTO_BUDGET, total_budget // max(len(cards), 1))
     embedded = 0
@@ -817,6 +817,9 @@ def build_report(
     attach_photos(payload, spec.display.photo_strip, fetch_photo)
     path = root.joinpath(*REPORT_PATH)
     atomic_write(path, render_html(payload))
+
+    # Keep the spec this report was built from, so a later edit can be compared with it
+    atomic_write(root / "queue" / BUILT_SPEC_NAME, (root / SPEC_NAME).read_text(encoding="utf-8"))
     return path
 
 

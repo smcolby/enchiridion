@@ -332,6 +332,13 @@ def test_failed_photo_downloads_are_recorded_and_skipped() -> None:
     assert payload["photo_errors"] == ["https://p/bad: answered 404"]
 
 
+def test_without_a_fetcher_photos_are_left_out_not_linked() -> None:
+    payload = {"cards": [{"photos": ["https://p/1"]}]}
+
+    assert site.attach_photos(payload, 3, None) == 0
+    assert payload["cards"][0]["photos"] == []
+
+
 def test_zero_photos_removes_them() -> None:
     payload = {"cards": [{"photos": ["https://p/1"]}]}
 

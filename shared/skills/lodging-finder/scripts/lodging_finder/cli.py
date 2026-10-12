@@ -7,11 +7,12 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from lodging_finder import airbnb, browse, doctor, photos, render, sitecheck
+from lodging_finder import airbnb, browse, doctor, photos, render, screen, sitecheck, validate
 from lodging_finder.check import check_project
 from lodging_finder.climate import run_climate
 from lodging_finder.elevation import run_elevation
 from lodging_finder.geocode import geocode_listing
+from lodging_finder.intake import KINDS, RecordExists, add_record
 from lodging_finder.locking import atomic_write
 from lodging_finder.merge import Property, group_listings, merge_group, stop_words_for
 from lodging_finder.nearby import run_nearby
@@ -19,8 +20,8 @@ from lodging_finder.net import ChallengeDetected, Fetcher, NetError, copy_eviden
 from lodging_finder.patch import add_patch, load_listings, record_path
 from lodging_finder.platforms import platform_for
 from lodging_finder.project import SPEC_NAME, init_project
-from lodging_finder.records import Location, RecordError
-from lodging_finder.site import build_report
+from lodging_finder.records import Location, RecordError, parse_screened, parse_search
+from lodging_finder.site import BUILT_SPEC_NAME, build_report, evaluate_all
 from lodging_finder.spec import Spec, SpecError, load_spec
 
 
@@ -160,6 +161,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-photos", action="store_true", help="leave photo URLs out of the report"
     )
 
+    add = commands.add_parser("add", help="validate a record and write it to the trip folder")
+    add.add_argument("kind", choices=KINDS)
+    add.add_argument("folder", type=Path)
+    add.add_argument("--file", type=Path, help="JSON file; reads standard input when omitted")
+    add.add_argument("--agent", default="agent", help="name for the screened file")
+    add.add_argument("--replace", action="store_true", help="overwrite an existing listing record")
+
+    screen_cmd = commands.add_parser("screen", help="record every rejection with its criterion")
+    screen_cmd.add_argument("folder", type=Path)
+
+    queue = commands.add_parser("queue", help="write the work queue of missing facts")
+    queue.add_argument("folder", type=Path)
+
+    diff = commands.add_parser("spec-diff", help="show what a spec edit puts back in the queue")
+    diff.add_argument("folder", type=Path)
+    diff.add_argument("--old", type=Path, help="spec to compare with; defaults to the last build's")
+
     check_site = commands.add_parser("check-site", help="test the built report's layout")
     check_site.add_argument("folder", type=Path)
     check_site.add_argument("--static", action="store_true", help="skip the browser layout checks")
@@ -267,6 +285,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "photos":
         return _photos(args.folder.expanduser())
+
+    if args.command == "add":
+        return _add(args)
+
+    if args.command == "screen":
+        return _screen(args.folder.expanduser())
+
+    if args.command == "queue":
+        return _queue(args.folder.expanduser())
+
+    if args.command == "spec-diff":
+        return _spec_diff(args.folder.expanduser(), args.old)
 
     if args.command == "build":
         return _build(args.folder.expanduser(), args.no_photos)
@@ -560,6 +590,8 @@ def _build(root: Path, no_photos: bool) -> int:
     fetch = None
     if not no_photos and photos.pillow_available():
         fetch = new_fetcher().fetch_bytes
+    elif not no_photos:
+        print("Pillow is not installed; building without photos", file=sys.stderr)
     try:
         path = build_report(root, fetch_photo=fetch)
     except (OSError, SpecError, RecordError) as err:
@@ -586,3 +618,144 @@ def _check_site(root: Path, static_only: bool) -> int:
             "Layout not tested (Playwright or Chrome unavailable, or --static); static checks only"
         )
     return 0 if report.ok else 1
+
+
+def _add(args: argparse.Namespace) -> int:
+    """Validate JSON records from a file or standard input and write them."""
+    root = args.folder.expanduser()
+    text = args.file.expanduser().read_text(encoding="utf-8") if args.file else sys.stdin.read()
+    try:
+        loaded = json.loads(text)
+    except json.JSONDecodeError as err:
+        print(f"error: input is not valid JSON ({err})", file=sys.stderr)
+        return 1
+    items = loaded if isinstance(loaded, list) else [loaded]
+    status = 0
+    for index, item in enumerate(items):
+        try:
+            path = add_record(root, args.kind, item, agent=args.agent, replace=args.replace)
+        except RecordExists as err:
+            print(f"error: item {index}: {err}", file=sys.stderr)
+            status = 1
+        except RecordError as err:
+            for problem in err.problems:
+                print(f"error: item {index}: {problem}", file=sys.stderr)
+            status = 1
+        else:
+            print(f"Wrote {path.relative_to(root)}")
+    return status
+
+
+def _screen(root: Path) -> int:
+    """Write one screened entry per failed criterion for every ruled-out property."""
+    try:
+        spec = load_spec(root / SPEC_NAME)
+    except (OSError, SpecError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    stamp = dt.datetime.now().astimezone()
+    lines = []
+    kept = 0
+    by_criterion: dict[str, int] = {}
+    for ev in evaluate_all(root, spec):
+        entries = screen.screened_records(ev.card, ev.facts, stamp)
+        if not entries:
+            kept += 1
+            continue
+        for entry in entries:
+            by_criterion[entry.criterion] = by_criterion.get(entry.criterion, 0) + 1
+            lines.append(
+                json.dumps(
+                    {
+                        "name": entry.name,
+                        "url": entry.url,
+                        "reason": entry.reason,
+                        "criterion": entry.criterion,
+                        "evidence": entry.evidence,
+                        "checked_at": entry.checked_at.isoformat(timespec="seconds"),
+                        "total": entry.total,
+                        "slug": entry.slug,
+                    },
+                    ensure_ascii=False,
+                )
+            )
+    atomic_write(root / "screened" / "engine.jsonl", "".join(line + "\n" for line in lines))
+    print(f"{kept} kept, {len({json.loads(line)['slug'] for line in lines})} ruled out")
+    for criterion, count in sorted(by_criterion.items()):
+        print(f"  {criterion}: {count}")
+    return 0
+
+
+def _queue(root: Path) -> int:
+    """Write the work queue of missing facts, grouped by who can close each gap."""
+    try:
+        spec = load_spec(root / SPEC_NAME)
+    except (OSError, SpecError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    gaps = []
+    for ev in evaluate_all(root, spec):
+        if not ev.card.rejected:
+            gaps.extend(ev.gaps)
+    grouped = validate.work_queue(gaps)
+    payload = {
+        closer: [
+            {
+                "slug": gap.slug,
+                "field": gap.field,
+                "criterion": gap.criterion,
+                "detail": gap.detail,
+                "brief": gap.brief,
+            }
+            for gap in items
+        ]
+        for closer, items in grouped.items()
+    }
+    atomic_write(root / "queue" / "work-queue.json", json.dumps(payload, indent=2) + "\n")
+    for closer, items in grouped.items():
+        fields: dict[str, int] = {}
+        for gap in items:
+            fields[gap.field] = fields.get(gap.field, 0) + 1
+        detail = ", ".join(f"{name} {count}" for name, count in sorted(fields.items()))
+        print(f"{closer}: {len(items)}" + (f" ({detail})" if detail else ""))
+    return 0
+
+
+def _spec_diff(root: Path, old_path: Path | None) -> int:
+    """Show which ids, listings, and searches a spec edit puts back in the queue."""
+    previous = old_path.expanduser() if old_path else root / "queue" / BUILT_SPEC_NAME
+    try:
+        new = load_spec(root / SPEC_NAME)
+        old = load_spec(previous)
+    except (OSError, SpecError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    change = screen.diff_specs(old, new)
+    if not change.changed:
+        print("No change that affects the search")
+        return 0
+    for reason in change.reasons:
+        print(f"- {reason}")
+    if change.requeue:
+        print("Gather again: " + ", ".join(sorted(change.requeue)))
+    if change.rescore:
+        print("Rescore only: " + ", ".join(sorted(change.rescore)))
+
+    screened = []
+    for path in sorted((root / "screened").glob("*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                screened.append(parse_screened(json.loads(line)))
+    evaluated = evaluate_all(root, new)
+    kept = [ev.prop.slug for ev in evaluated if not ev.card.rejected]
+    queued = screen.affected_listings(change, kept, screened)
+    print(f"Listings to queue again: {len(queued)}")
+    for slug in queued:
+        print(f"  {slug}")
+    searches = [
+        parse_search(json.loads(path.read_text(encoding="utf-8")))
+        for path in sorted((root / "searches").glob("*.json"))
+    ]
+    for search in screen.affected_searches(change, searches):
+        print(f"Rerun search: {search.site} {search.url}")
+    return 0
