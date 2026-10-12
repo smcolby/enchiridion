@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from lodging_finder import cli, doctor
+from lodging_finder import cli, doctor, project
 
 REPO = Path(__file__).parents[1]
 SKILL = REPO / "shared/skills/lodging-finder"
@@ -42,15 +42,15 @@ def test_skill_frontmatter_names_the_directory() -> None:
 def test_init_creates_project_folders(tmp_path: Path) -> None:
     target = tmp_path / "trips/hohe-tauern"
 
-    cli.init_project(target)
+    project.init_project(target)
 
-    for name in cli.PROJECT_DIRS:
+    for name in project.PROJECT_DIRS:
         assert (target / name).is_dir()
     assert (target / "regional-notes.md").read_text() == "# Regional notes\n"
 
 
 def test_init_accepts_an_existing_empty_folder(tmp_path: Path) -> None:
-    cli.init_project(tmp_path)
+    project.init_project(tmp_path)
 
     assert (tmp_path / "records").is_dir()
 
@@ -59,7 +59,7 @@ def test_init_refuses_a_folder_with_files(tmp_path: Path) -> None:
     (tmp_path / "notes.txt").write_text("keep")
 
     with pytest.raises(FileExistsError):
-        cli.init_project(tmp_path)
+        project.init_project(tmp_path)
 
     assert (tmp_path / "notes.txt").read_text() == "keep"
     assert not (tmp_path / "records").exists()

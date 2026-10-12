@@ -6,37 +6,42 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from lodging_finder import doctor
+from lodging_finder.project import SPEC_NAME, init_project
+from lodging_finder.spec import Spec, SpecError, load_spec
 
-PROJECT_DIRS = ("records", "patches", "screened", "searches", "queue", "site", "scripts")
-NOTES_STUB = "# Regional notes\n"
 
-
-def init_project(target: Path) -> Path:
-    """Create an empty trip project folder.
+def format_spec_summary(spec: Spec) -> str:
+    """Summarize a spec the way the read-back needs it.
 
     Parameters
     ----------
-    target : path-like
-        Folder to create. It may exist only when it is empty.
+    spec : Spec
+        A validated spec.
 
     Returns
     -------
-    Path
-        The project folder.
-
-    Raises
-    ------
-    FileExistsError
-        If the folder already holds files.
+    str
+        Multi-line summary of dates, party, budget bands, and tags.
     """
-    if target.exists() and any(target.iterdir()):
-        raise FileExistsError(f"{target} is not empty")
-
-    # Lay out the working folders and the regional notes file
-    for name in PROJECT_DIRS:
-        (target / name).mkdir(parents=True, exist_ok=True)
-    (target / "regional-notes.md").write_text(NOTES_STUB)
-    return target
+    trip, budget = spec.trip, spec.budget
+    bands = budget.bands()
+    proposal = spec.propose_tags()
+    lines = [
+        f"Trip: {trip.name}, {trip.arrival} to {trip.departure} ({trip.nights} nights, "
+        f"arriving {trip.arrival_weekday})",
+        f"Party: {spec.party.adults} adults, {spec.party.children} children, "
+        f"{spec.party.infants} infants, in {len(spec.party.groups)} groups",
+        f"Limit: {budget.total_limit:,.0f} {budget.currency} for the stay; green to "
+        f"{bands.green:,.0f}, yellow to {bands.yellow:,.0f}, orange to {bands.orange:,.0f}",
+        "Factors on: " + ", ".join(name for name, factor in spec.factors.items() if factor.enabled),
+        "Tags: " + ", ".join(spec.tags),
+    ]
+    if spec.display.tags is None and proposal.overflow:
+        lines.append("Qualifying but not proposed: " + ", ".join(proposal.overflow))
+    placeholders = [rule.id for rule in budget.taxes if rule.placeholder]
+    if placeholders:
+        lines.append("Placeholder tax rates to replace: " + ", ".join(placeholders))
+    return "\n".join(lines)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -54,6 +59,9 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("folder", type=Path)
 
     commands.add_parser("doctor", help="check the Python environment")
+
+    check = commands.add_parser("check-spec", help="validate a trip spec and summarize it")
+    check.add_argument("path", type=Path, help="a trip.yaml file or a trip project folder")
     return parser
 
 
@@ -78,10 +86,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(doctor.format_report(checks))
         return doctor.exit_code(checks)
 
+    if args.command == "check-spec":
+        path = args.path.expanduser()
+        spec_file = path / SPEC_NAME if path.is_dir() else path
+        try:
+            spec = load_spec(spec_file)
+        except (OSError, SpecError) as err:
+            print(f"error: {err}", file=sys.stderr)
+            return 1
+        print(format_spec_summary(spec))
+        return 0
+
     try:
         project = init_project(args.folder.expanduser())
     except FileExistsError as err:
         print(f"error: {err}", file=sys.stderr)
         return 1
-    print(f"Created {project}")
+    print(f"Created {project.root}")
     return 0
