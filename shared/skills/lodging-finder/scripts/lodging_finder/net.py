@@ -5,8 +5,9 @@ per kind of data in a user-level folder shared across trips, with a lifetime for
 each kind. A lock file holds per-host pacing across processes, so parallel
 agents together stay within a service's limits.
 
-Map services (Overpass, Nominatim, Photon, OSRM) back off and rotate servers on
-"too many requests" responses. Booking sites stop and report on rate limits and
+Map services (Overpass, Nominatim, Photon, OSRM)
+back off and rotate servers on "too many requests" responses, server errors, and
+timeouts. Booking sites stop and report on rate limits and
 challenge pages, and a host that will not resolve stops with a clear message.
 """
 
@@ -388,7 +389,8 @@ class Fetcher:
         Raises
         ------
         RateLimited
-            If every attempt on every mirror met an overload response.
+            If every attempt on every mirror met an overload response, a server
+            error, or a timeout.
         HostUnresolvable
             If a host does not resolve.
         NetError
@@ -406,13 +408,27 @@ class Fetcher:
             )
 
         last = ""
+        rotates = len(service.mirrors) > 1
         for attempt in range(MAX_ATTEMPTS):
             base = service.mirrors[attempt % len(service.mirrors)]
             url = f"{base}{path}" + (f"?{query}" if query else "")
-            raw = self._send(url, service.gap, data)
+
+            # Skip to the next mirror when a mirrored service times out or fails server-side
+            try:
+                raw = self._send(url, service.gap, data)
+            except HostUnresolvable:
+                raise
+            except NetError as error:
+                if not (service.backoff and rotates):
+                    raise
+                last = f"{urlsplit(url).netloc}: {error}"
+                self._sleep(BACKOFF_SECONDS * (attempt + 1))
+                continue
             body = raw.body.decode("utf-8", errors="replace")
-            overloaded = raw.status in TRANSIENT_STATUSES or (
-                name == "overpass" and raw.status == 200 and _overpass_overloaded(body)
+            overloaded = (
+                raw.status in TRANSIENT_STATUSES
+                or (rotates and raw.status >= 500)
+                or (name == "overpass" and raw.status == 200 and _overpass_overloaded(body))
             )
             if not overloaded and 200 <= raw.status < 300:
                 response = Response(url, raw.status, body, self._now(), False)

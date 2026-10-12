@@ -124,6 +124,51 @@ def test_overpass_remark_on_a_200_counts_as_overloaded(tmp_path: Path) -> None:
     assert response.json() == {"elements": [1]}
 
 
+def test_a_server_error_on_one_mirror_moves_on_to_the_next(tmp_path: Path) -> None:
+    answers = [net.RawResponse(500, b"backend down"), net.RawResponse(200, b'{"elements": [1]}')]
+    fetcher, transport, _, _ = _service_fetcher(tmp_path, [("interpreter", Seq(*answers))])
+
+    response = fetcher.service("overpass", data="q")
+
+    assert response.json() == {"elements": [1]}
+    assert transport.calls[0].url != transport.calls[1].url
+
+
+def test_a_timeout_on_one_mirror_moves_on_to_the_next(tmp_path: Path) -> None:
+    def timed_out(request: net.Request) -> net.RawResponse:
+        raise net.NetError("curl failed for overpass.kumi.systems with exit status 28")
+
+    answers = [timed_out, net.RawResponse(200, b'{"elements": [2]}')]
+    fetcher, _, _, _ = _service_fetcher(tmp_path, [("interpreter", Seq(*answers))])
+
+    response = fetcher.service("overpass", data="q")
+
+    assert response.json() == {"elements": [2]}
+
+
+def test_timeouts_on_every_mirror_end_in_a_rate_limited_error(tmp_path: Path) -> None:
+    def timed_out(request: net.Request) -> net.RawResponse:
+        raise net.NetError("curl failed with exit status 28")
+
+    fetcher, transport, _, _ = _service_fetcher(tmp_path, [("interpreter", timed_out)])
+
+    with pytest.raises(net.RateLimited, match="exit status 28"):
+        fetcher.service("overpass", data="q")
+
+    assert transport.count("interpreter") == net.MAX_ATTEMPTS
+
+
+def test_a_server_error_from_a_single_mirror_service_is_not_retried(tmp_path: Path) -> None:
+    fetcher, transport, _, _ = _service_fetcher(
+        tmp_path, [("nominatim", net.RawResponse(500, b"broken"))]
+    )
+
+    with pytest.raises(net.NetError, match="answered 500"):
+        fetcher.service("nominatim", params={"q": "x"})
+
+    assert transport.count("nominatim") == 1
+
+
 def test_back_off_gives_up_with_a_rate_limited_error(tmp_path: Path) -> None:
     fetcher, transport, sleeps, _ = _service_fetcher(
         tmp_path, [("interpreter", net.RawResponse(429, b"no"))]
