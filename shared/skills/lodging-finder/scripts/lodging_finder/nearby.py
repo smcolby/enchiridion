@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from lodging_finder import routing, transit
+from lodging_finder import features, routing, transit
 from lodging_finder.geo import haversine_m
 from lodging_finder.locking import atomic_write, file_lock
 from lodging_finder.merge import Property
@@ -90,6 +90,8 @@ def plan_measures(spec: Spec) -> list[MeasureSpec]:
         if mode not in ("foot", "bike", "car"):
             continue
         measure = str(rule.get("measure", "nearest"))
+        if measure == "edge":
+            continue
         feature = spec.features[str(rule["feature"])]
         within = rule.get("within_minutes")
         reach = float(within or rule.get("max_minutes") or feature.minutes.get(mode, 30))
@@ -171,6 +173,8 @@ def fetch_places(
     """
     if feature.point is not None:
         return [Point(feature.point[0], feature.point[1], feature.label, f"point/{feature.id}")]
+    if feature.grade is not None:
+        return features.route_starts(fetcher, feature, lat, lng, radius_m)
     data = fetcher.service(
         "overpass", data=places_query(feature, lat, lng, radius_m), kind="overpass"
     ).json()
@@ -261,10 +265,11 @@ def measure_location(
         if spec.factors["transit"].enabled:
             names.append(("transit", "minutes"))
         detail = {**base_detail, "reason": reason}
-        return [
+        unknowns = [
             Measurement(slug, name, None, unit, "nearby", location.precision, now, detail)
             for name, unit in names
         ]
+        return [*unknowns, *features.unknown_measurements(spec, slug, location, now, reason)]
 
     origin = (location.lat, location.lng)
     radii = search_radius_m(plans, spec)
@@ -272,12 +277,22 @@ def measure_location(
     with_transit = spec.factors["transit"].enabled
     if with_transit:
         modes_needed.add("foot")
+    edge_reach: dict[str, float] = {}
+    speeds = {"foot": spec.travel.walk_kmh, "bike": spec.travel.bike_kmh}
+    for criterion in features.edge_criteria(spec):
+        mode = str(criterion.rule.get("mode", "foot"))
+        if mode in speeds:
+            modes_needed.add(mode)
+            minutes = float(criterion.rule.get("max_minutes") or 15)
+            meters = minutes * features.EDGE_SEARCH_FACTOR * speeds[mode] * 1000 / 60
+            edge_reach[mode] = max(edge_reach.get(mode, 0.0), meters)
     graphs: dict[str, RouteGraph] = {}
     for mode, speed in (("foot", spec.travel.walk_kmh), ("bike", spec.travel.bike_kmh)):
         if mode in modes_needed:
             reach = max(
                 (radii[plan.feature] for plan in plans if mode in plan.modes), default=1_000.0
             )
+            reach = max(reach, edge_reach.get(mode, 0.0))
             if mode == "foot" and with_transit:
                 stop_reach = transit.REACH_MINUTES * transit.WALK_REACH_FACTOR
                 reach = max(reach, stop_reach * spec.travel.walk_kmh * 1000 / 60)
@@ -296,6 +311,8 @@ def measure_location(
             fetcher, graphs, origin, places, plan.modes, plan.limits
         )
         detail: dict[str, Any] = {**base_detail, "searched": searched, "places_found": len(places)}
+        if feature.grade is not None:
+            detail.update({"approximate": True, "grade": feature.grade})
 
         if plan.kind == "count":
             mode = plan.modes[0]
@@ -325,6 +342,7 @@ def measure_location(
         measurements.append(
             Measurement(slug, plan.name, value, unit, "nearby", location.precision, now, detail)
         )
+    measurements.extend(features.measure_geometry(spec, slug, location, fetcher, now, graphs))
     if with_transit:
         measurements.append(
             transit.measure_transit(
@@ -441,6 +459,7 @@ def run_nearby(
     stamp = now or dt.datetime.now().astimezone()
     plans = plan_measures(spec)
     names = [plan.name for plan in plans]
+    names.extend(criterion.id for criterion in features.geometry_criteria(spec))
     if spec.factors["transit"].enabled:
         names.append("transit")
     report = NearbyReport()

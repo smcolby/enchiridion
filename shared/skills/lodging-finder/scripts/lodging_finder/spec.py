@@ -380,6 +380,7 @@ class Feature:
     point: tuple[float, float] | None
     minutes: Mapping[str, int]
     builtin: bool
+    grade: str | None = None
 
 
 @dataclass(frozen=True)
@@ -973,7 +974,7 @@ def _parse_features(problems: schema.Problems, raw: Any, travel: Travel) -> dict
     for index, item in enumerate(schema.sequence(problems, raw, "features")):
         path = schema.join("features", index)
         data = schema.mapping(
-            problems, item, path, ("id", "label", "osm", "point", "minutes"), ("id",)
+            problems, item, path, ("id", "label", "osm", "point", "minutes", "grade"), ("id",)
         )
         feature_id = schema.identifier(problems, data.get("id"), schema.join(path, "id"))
         builtin = features.get(feature_id)
@@ -1033,13 +1034,24 @@ def _parse_features(problems: schema.Problems, raw: Any, travel: Travel) -> dict
         label = schema.read(
             problems, data, "label", path, "str", builtin.label if builtin else feature_id
         )
+
+        # Route features (trails, bike routes) are graded; easy is the default
+        tags = tuple(osm) or (builtin.osm if builtin else ())
+        is_route = any(tag.startswith("route=") for tag in tags)
+        grade = schema.choice(
+            problems, data, "grade", path, ("easy", "moderate", "any"), "easy" if is_route else None
+        )
+        if grade is not None and not is_route:
+            problems.add(schema.join(path, "grade"), "only features with a route= tag take a grade")
+            grade = None
         features[feature_id] = Feature(
             feature_id,
             label,
-            tuple(osm) or (builtin.osm if builtin else ()),
+            tags,
             point,
             base,
             builtin is not None,
+            grade,
         )
     return features
 
@@ -1221,7 +1233,7 @@ def _parse_criterion(problems: schema.Problems, raw: Any, path: str) -> Criterio
         schema.read(problems, rule, "inside", rule_path, "bool", True)
     elif kind == "distance_to":
         measure = schema.choice(
-            problems, rule, "measure", rule_path, ("nearest", "count"), "nearest"
+            problems, rule, "measure", rule_path, ("nearest", "count", "edge"), "nearest"
         )
         schema.choice(problems, rule, "mode", rule_path, MODES, "foot")
         if measure == "count" and "within_minutes" not in rule:

@@ -8,8 +8,10 @@ from pathlib import Path
 
 from lodging_finder import doctor
 from lodging_finder.check import check_project
+from lodging_finder.climate import run_climate
+from lodging_finder.elevation import run_elevation
 from lodging_finder.geocode import geocode_listing
-from lodging_finder.merge import group_listings, merge_group, stop_words_for
+from lodging_finder.merge import Property, group_listings, merge_group, stop_words_for
 from lodging_finder.nearby import run_nearby
 from lodging_finder.net import Fetcher, NetError
 from lodging_finder.patch import add_patch, load_listings
@@ -96,6 +98,13 @@ def build_parser() -> argparse.ArgumentParser:
     nearby.add_argument("folder", type=Path)
     nearby.add_argument("--refresh", action="store_true", help="measure every listing again")
     nearby.add_argument("--only", nargs="*", default=[], metavar="SLUG")
+
+    elevation = commands.add_parser("elevation", help="look up each listing's elevation")
+    elevation.add_argument("folder", type=Path)
+    elevation.add_argument("--refresh", action="store_true")
+
+    climate = commands.add_parser("climate", help="read the trip window's weather history")
+    climate.add_argument("folder", type=Path)
     return parser
 
 
@@ -186,6 +195,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "nearby":
         return _nearby(args.folder.expanduser(), args.refresh, args.only)
 
+    if args.command == "elevation":
+        return _elevation(args.folder.expanduser(), args.refresh)
+
+    if args.command == "climate":
+        return _climate(args.folder.expanduser())
+
     try:
         project = init_project(args.folder.expanduser())
     except FileExistsError as err:
@@ -254,4 +269,40 @@ def _nearby(root: Path, refresh: bool, only: list[str]) -> int:
     )
     for slug in report.unlocated:
         print(f"  {slug}: no coordinates; run geocode or add a location", file=sys.stderr)
+    return 0
+
+
+def _load_properties(root: Path) -> tuple[Spec, list[Property]]:
+    spec = load_spec(root / SPEC_NAME)
+    listings, problems = load_listings(root)
+    for problem in problems:
+        print(f"  {problem}", file=sys.stderr)
+    groups = group_listings(listings, stop_words_for(spec))
+    return spec, [merge_group(group) for group in groups]
+
+
+def _elevation(root: Path, refresh: bool) -> int:
+    """Look up elevation for located properties."""
+    try:
+        _, properties = _load_properties(root)
+        done = run_elevation(root, properties, new_fetcher(), refresh=refresh)
+    except (OSError, SpecError, NetError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print(f"Looked up elevation for {len(done)} listings")
+    return 0
+
+
+def _climate(root: Path) -> int:
+    """Read weather history for located properties and rate it."""
+    try:
+        spec, properties = _load_properties(root)
+        done = run_climate(root, spec, properties, new_fetcher())
+    except (OSError, SpecError, NetError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    if not spec.factors["weather"].enabled:
+        print("Weather is off in the spec; nothing to do")
+    else:
+        print(f"Rated weather for {len(done)} listings")
     return 0

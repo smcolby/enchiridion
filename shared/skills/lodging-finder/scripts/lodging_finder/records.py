@@ -136,6 +136,7 @@ class Listing:
     complex: str = ""
     unit: str = ""
     location: Location | None = None
+    weather_station: Location | None = None
     room_type: str = ""
     max_occupancy: int | None = None
     bedrooms: tuple[Bedroom, ...] = ()
@@ -244,7 +245,7 @@ class SearchRecord:
 
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-MEASURE_UNITS = ("minutes", "count", "meters", "level")
+MEASURE_UNITS = ("minutes", "count", "meters", "level", "mm")
 
 
 def _slug(problems: schema.Problems, value: Any, path: str) -> str:
@@ -397,6 +398,7 @@ _LISTING_KEYS = (
     "complex",
     "unit",
     "location",
+    "weather_station",
     "room_type",
     "max_occupancy",
     "bedrooms",
@@ -555,6 +557,9 @@ def parse_listing(raw: Any, path: str = "listing") -> Listing:
         complex=schema.read(problems, data, "complex", path, "str", ""),
         unit=schema.read(problems, data, "unit", path, "str", ""),
         location=_location(problems, data.get("location"), schema.join(path, "location")),
+        weather_station=_location(
+            problems, data.get("weather_station"), schema.join(path, "weather_station")
+        ),
         room_type=schema.read(problems, data, "room_type", path, "str", ""),
         max_occupancy=stays["max_occupancy"],
         bedrooms=_bedrooms(problems, data.get("bedrooms"), schema.join(path, "bedrooms")),

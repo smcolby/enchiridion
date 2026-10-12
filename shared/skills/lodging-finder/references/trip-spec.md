@@ -105,6 +105,15 @@ A feature is a thing a distance is measured to or away from. Give OpenStreetMap
 optional `minutes` per mode. Restaurants and groceries always exist and accept
 overrides under their own ids.
 
+A feature whose tags include `route=` (hiking and cycling routes) takes a
+`grade` of `easy` (the default), `moderate` or `any`. Counts use each route's
+start point and keep routes with no `sac_scale` tag, so they are approximate.
+
+Checks that depend on exact position return unknown unless the listing's
+location has house or building precision: an edge distance, a distance-away
+check with a radius under 100 m, and an area check close to the boundary. Wider
+checks accept street precision, and area-level precision never decides.
+
 An area is for inside-or-outside rules. It needs a `source` and either an
 OpenStreetMap `relation` id or an explicit `polygon` of `[lat, lon]` points.
 
@@ -117,7 +126,7 @@ to), a `kind`, a `label`, and kind-specific `rule`, plus optional `weight`
 | `kind` | `rule` keys | Notes |
 |---|---|---|
 | `check` | `check`: `availability`, `party_fit`, `drive_up` | A built-in gate; always required |
-| `distance_to` | `feature`, `mode`, `max_minutes`, `measure` (`nearest` or `count`), `within_minutes` | Needs `scoring` or `max_minutes`. A count measure needs `within_minutes` |
+| `distance_to` | `feature`, `mode`, `max_minutes`, `measure` (`nearest`, `count` or `edge`), `within_minutes` | Needs `scoring` or `max_minutes`. A count measure needs `within_minutes`. An edge measure is the time to the nearest edge of a mapped line or area, such as a beach, and also counts the roads crossed on the way |
 | `distance_away` | `checks`: list of `{feature, radius_m, max_count}` | Every check must hold. Fronting a road is a small radius |
 | `area` | `area`, `inside` | Inside or outside a mapped boundary |
 | `graded` | `field` (optional) | At least two `levels` |

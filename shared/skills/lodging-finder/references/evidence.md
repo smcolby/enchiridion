@@ -30,7 +30,7 @@ offset, such as `2027-01-12T09:30:00+01:00`.
 | Group | Fields |
 |---|---|
 | Identity | `other_urls`, `platform_ids` (site to property id), `agent_id` |
-| Place | `area`, `region`, `address`, `complex`, `unit`, `location` (`lat`, `lng`, `precision`, `source`) |
+| Place | `area`, `region`, `address`, `complex`, `unit`, `location` (`lat`, `lng`, `precision`, `source`), `weather_station` (same shape, to read weather from a nearby station instead of the listing's own point) |
 | Type | `property_type`, `room_type` (hotels and B&Bs), `max_occupancy` |
 | Sleeping | `bedrooms` and `extra_sleeping` (each `room`, `beds`, `quote`, optional `building`), `cot` (`status`, `quote`) |
 | Meals and passes | `breakfast_included`, `meals_included`, `passes_included` |
