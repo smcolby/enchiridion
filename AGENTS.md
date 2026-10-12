@@ -4,7 +4,7 @@ This repository is the single source of truth for AI coding-assistant configurat
 
 ## Environment
 
-- Python 3.11+ with an installable repository-local package. Runtime dependencies are PyYAML and Rich. The `dev` extra includes Hypothesis, pytest, pre-commit, Ruff, and Pyright. `pyproject.toml` is the package manifest.
+- Python 3.11+ with an installable repository-local package. Runtime dependencies are PyYAML and Rich. The `dev` extra includes Hypothesis, pytest, pre-commit, Ruff, and Pyright. The optional `lodging` extra adds Playwright and Pillow for the lodging-finder skill. `pyproject.toml` is the package manifest.
 - Activate the environment appropriate to the machine, then run `python -m pip install -e ".[dev]"`, `python -m enchiridion bootstrap`, and `python -m pre_commit install --hook-type pre-commit --hook-type commit-msg`.
 
 ## The one invariant

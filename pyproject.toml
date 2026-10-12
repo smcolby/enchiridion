@@ -25,6 +25,12 @@ dev = [
     "ruff>=0.15.16",
 ]
 
+# Browser rendering and photo resizing for the lodging-finder skill
+lodging = [
+    "pillow>=10",
+    "playwright>=1.40",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["enchiridion"]
 
@@ -54,3 +60,11 @@ convention = "numpy"
 pythonVersion = "3.11"
 typeCheckingMode = "basic"
 include = ["enchiridion"]
+
+# Resolve the lodging-finder engine package the way its entry script does
+extraPaths = ["shared/skills/lodging-finder/scripts"]
+
+[tool.pytest.ini_options]
+
+# Import the lodging-finder engine package without installing it
+pythonpath = ["shared/skills/lodging-finder/scripts"]
