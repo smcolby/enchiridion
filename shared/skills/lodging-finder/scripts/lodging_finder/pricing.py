@@ -136,6 +136,8 @@ def _all_in(
     if rent_amount is None:
         return None, True, ["no total or rent to price"]
     subtotal = rent_amount + cleaning + other
+    if quote.taxes_in_total:
+        return subtotal, False, notes
     if itemized_taxes is not None:
         return subtotal + itemized_taxes, False, notes
     added = _rule_taxes(spec, rent_amount, cleaning)
@@ -191,6 +193,7 @@ def price_quote(listing: Listing, quote: Quote, spec: Spec) -> Price | None:
             cleaning=quote.cleaning,
             other_fees=quote.other_fees,
             taxes=quote.taxes,
+            taxes_in_total=quote.taxes_in_total,
         )
         high, _, _ = _all_in(high_quote, spec)
         return Price(

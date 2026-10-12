@@ -11,23 +11,20 @@ from lodging_finder.spec import Spec
 
 # Words that say what kind of place a listing is, never which one
 GENERIC_WORDS = frozenset(
-    {
-        "the", "and", "for", "with", "at", "of", "in", "by", "on", "to", "a",
-        "home", "house", "villa", "apartment", "apt", "condo", "cottage", "cabin",
-        "chalet", "hotel", "suite", "room", "studio", "rental", "holiday", "vacation",
-        "stay", "lodge", "inn", "resort", "unit", "bnb", "guesthouse", "farm",
-    }
-)  # fmt: skip
+    (
+        "the and for with at of in by on to a home house villa apartment apt condo cottage cabin "
+        "chalet hotel suite room studio rental holiday vacation stay lodge inn resort unit bnb "
+        "guesthouse farm"
+    ).split()
+)
 
 # Query parameters that carry a search, not a property
 _IGNORED_PARAMS = frozenset(
-    {
-        "checkin", "checkout", "check_in", "check_out", "arrival", "departure",
-        "startdate", "enddate", "start", "end", "adults", "children", "infants",
-        "guests", "pets", "dates", "currency", "locale", "lang", "ref", "source",
-        "gclid", "fbclid", "sid",
-    }
-)  # fmt: skip
+    (
+        "checkin checkout check_in check_out arrival departure startdate enddate start end adults "
+        "children infants guests pets dates currency locale lang ref source gclid fbclid sid"
+    ).split()
+)
 
 _UNIT_RE = re.compile(r"(?<!\d)\d{2,4}(?!\d)")
 

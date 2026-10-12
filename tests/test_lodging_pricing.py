@@ -61,7 +61,9 @@ def test_rate_table_adds_cleaning_fees_and_per_person_tax() -> None:
         "amount": 2.5,
         "source": "regional-notes.md#city-tax",
     }
-    quote = quote_dict(kind="rate_table", total=None, rent=1000, cleaning=100, other_fees=50)
+    quote = quote_dict(
+        kind="rate_table", total=None, rent=1000, cleaning=100, other_fees=50, taxes_in_total=False
+    )
 
     price = _price(_listing(quotes=[quote]), make_spec(taxes=[rule]))
 
@@ -336,3 +338,13 @@ def test_missing_availability_is_unverified() -> None:
     result = availability.check_availability(records.parse_listing(raw), make_spec())
 
     assert result.state == "unverified"
+
+
+def test_rate_table_marked_all_inclusive_gets_no_added_tax() -> None:
+    rule = {"id": "t", "kind": "per_stay", "amount": 50, "source": "regional-notes.md#tax"}
+    quote = quote_dict(kind="rate_table", total=None, rent=1000, cleaning=100, taxes_in_total=True)
+
+    price = _price(_listing(quotes=[quote]), make_spec(taxes=[rule]))
+
+    assert price.total == 1100
+    assert not price.estimated

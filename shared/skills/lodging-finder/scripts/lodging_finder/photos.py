@@ -8,6 +8,7 @@ a size budget so the report stays one self-contained file.
 
 import base64
 import html
+import importlib.util
 import io
 import re
 from collections.abc import Mapping, Sequence
@@ -33,6 +34,11 @@ STEPS = ((720, 55), (640, 50), (560, 45), (480, 40), (400, 35), (320, 30))
 
 class PillowMissing(RuntimeError):
     """Pillow is not installed; photos are shown at their source URLs instead."""
+
+
+def pillow_available() -> bool:
+    """Return whether Pillow can be imported."""
+    return importlib.util.find_spec("PIL") is not None
 
 
 def photo_urls(page: str) -> list[str]:

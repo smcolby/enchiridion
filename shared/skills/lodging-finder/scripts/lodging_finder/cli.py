@@ -7,7 +7,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from lodging_finder import airbnb, browse, doctor, photos, render
+from lodging_finder import airbnb, browse, doctor, photos, render, sitecheck
 from lodging_finder.check import check_project
 from lodging_finder.climate import run_climate
 from lodging_finder.elevation import run_elevation
@@ -20,6 +20,7 @@ from lodging_finder.patch import add_patch, load_listings, record_path
 from lodging_finder.platforms import platform_for
 from lodging_finder.project import SPEC_NAME, init_project
 from lodging_finder.records import Location, RecordError
+from lodging_finder.site import build_report
 from lodging_finder.spec import Spec, SpecError, load_spec
 
 
@@ -152,6 +153,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     pics = commands.add_parser("photos", help="find a photo URL for listings that have none")
     pics.add_argument("folder", type=Path)
+
+    build = commands.add_parser("build", help="build site/index.html from the trip folder")
+    build.add_argument("folder", type=Path)
+    build.add_argument(
+        "--no-photos", action="store_true", help="leave photo URLs out of the report"
+    )
+
+    check_site = commands.add_parser("check-site", help="test the built report's layout")
+    check_site.add_argument("folder", type=Path)
+    check_site.add_argument("--static", action="store_true", help="skip the browser layout checks")
     return parser
 
 
@@ -256,6 +267,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "photos":
         return _photos(args.folder.expanduser())
+
+    if args.command == "build":
+        return _build(args.folder.expanduser(), args.no_photos)
+
+    if args.command == "check-site":
+        return _check_site(args.folder.expanduser(), args.static)
 
     if args.command == "nearby":
         return _nearby(args.folder.expanduser(), args.refresh, args.only)
@@ -536,3 +553,36 @@ def _photos(root: Path) -> int:
     missing = sum(1 for listing in listings if not cleaned[listing.slug])
     print(f"Photos set for {changed} listings, {missing} still without")
     return 0 if not problems else 1
+
+
+def _build(root: Path, no_photos: bool) -> int:
+    """Build the report, embedding photos when Pillow and the network allow it."""
+    fetch = None
+    if not no_photos and photos.pillow_available():
+        fetch = new_fetcher().fetch_bytes
+    try:
+        path = build_report(root, fetch_photo=fetch)
+    except (OSError, SpecError, RecordError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print(f"Built {path} ({path.stat().st_size // 1024} KB)")
+    return 0
+
+
+def _check_site(root: Path, static_only: bool) -> int:
+    """Check the built report; the layout half needs Playwright and Chrome."""
+    path = root / "site" / "index.html"
+    if not path.is_file():
+        print(f"error: {path} does not exist; run build first", file=sys.stderr)
+        return 1
+    report = sitecheck.check_site(path, layout=not static_only)
+    for problem in report.problems:
+        print(f"  {problem}", file=sys.stderr)
+    if report.layout_tested:
+        widths = ", ".join(f"{width}px" for width in report.widths)
+        print(f"Layout checked at {widths}")
+    else:
+        print(
+            "Layout not tested (Playwright or Chrome unavailable, or --static); static checks only"
+        )
+    return 0 if report.ok else 1

@@ -2,12 +2,13 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from lodging_finder import party as party_mod
 from lodging_finder import pricing
 from lodging_finder.availability import AvailabilityCheck, check_availability
 from lodging_finder.merge import Property
-from lodging_finder.records import Listing, Measurement, Verdict
+from lodging_finder.records import Listing, Measurement, Verdict, parse_verdict, read_json
 from lodging_finder.spec import Spec
 
 _STATE_ORDER = {"open": 0, "unverified": 1, "closed": 2}
@@ -193,3 +194,30 @@ def build_facts(
         measures=measures,
         occupancy_ok=party_mod.fits_occupancy(prop.base, spec.party),
     )
+
+
+def load_verdicts(root: Path) -> list[Verdict]:
+    """Load every verdict in a project's ``verifications`` folder.
+
+    Parameters
+    ----------
+    root : path-like
+        Trip project folder.
+
+    Returns
+    -------
+    list of Verdict
+        Verdicts in file order. A file may hold one verdict or a list.
+
+    Raises
+    ------
+    RecordError
+        If a verdict is malformed.
+    """
+    found: list[Verdict] = []
+    for path in sorted((root / "verifications").glob("*.json")):
+        value = read_json(path)
+        items = value if isinstance(value, list) else [value]
+        for index, item in enumerate(items):
+            found.append(parse_verdict(item, f"{path.name}[{index}]"))
+    return found

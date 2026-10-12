@@ -206,6 +206,12 @@ def _builtin_results(spec: Spec, facts: Facts) -> list[FactorResult]:
                 reason = "the beds cannot hold the party: " + plan.summary
             elif facts.occupancy_ok is False:
                 reason = "stated maximum occupancy is below the party size"
+            if plan.unplaced:
+                concise = "no bed for " + ", ".join(plan.unplaced)
+            elif plan.compromises:
+                concise = "; ".join(plan.compromises)
+            else:
+                concise = "every group has its beds"
             results.append(
                 FactorResult(
                     name,
@@ -213,7 +219,7 @@ def _builtin_results(spec: Spec, facts: Facts) -> list[FactorResult]:
                     "builtin",
                     "bad" if no_fit else cls,
                     plan.level,
-                    plan.summary,
+                    concise,
                     0.0 if no_fit else fraction,
                     weight,
                     rejected=no_fit,
