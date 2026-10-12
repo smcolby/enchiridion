@@ -78,6 +78,8 @@ All commands are `python <skill-dir>/scripts/lodging.py <command>`.
 | `check-records <folder>` | Validate every record against the schema and spec |
 | `airbnb-search <folder> --query PLACE` | Search Airbnb and write records |
 | `airbnb-listing <folder> <id>` | Read one listing, keeping the page as evidence |
+| `booking-search <folder> PAGE.html...` | Write records from saved Booking.com result pages |
+| `booking-listing <folder> <slug> <page-dir>` | Add coordinates, photos, and crib policy from a saved property page |
 | `render <url> --out DIR` | Snapshot a JavaScript page with hidden Chrome |
 | `browser start`, `browse <url> --out DIR` | The visible browser pass |
 | `geocode`, `nearby`, `elevation`, `climate <folder>` | Locate and measure |
@@ -119,6 +121,9 @@ All commands are `python <skill-dir>/scripts/lodging.py <command>`.
 - **Challenge pages.** `airbnb-search`, `airbnb-listing`, and `browse` exit with
   status 3. Plain fetches name the tool honestly, so more sites go to the
   visible browser than a disguised client would need.
+- **Booking.com.** Search pages and property pages load in the visible browser.
+  Save each with `browse`, then run `booking-search` on the result pages and
+  `booking-listing` on each property folder. Both read saved pages only.
 
 ## Finishing
 

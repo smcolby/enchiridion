@@ -7,7 +7,17 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from lodging_finder import airbnb, browse, doctor, photos, render, screen, sitecheck, validate
+from lodging_finder import (
+    airbnb,
+    booking,
+    browse,
+    doctor,
+    photos,
+    render,
+    screen,
+    sitecheck,
+    validate,
+)
 from lodging_finder.check import check_project
 from lodging_finder.climate import run_climate
 from lodging_finder.elevation import run_elevation
@@ -140,6 +150,26 @@ def build_parser() -> argparse.ArgumentParser:
     room = commands.add_parser("airbnb-listing", help="read one Airbnb listing page")
     room.add_argument("folder", type=Path)
     room.add_argument("id", help="numeric Airbnb room id")
+
+    bsearch = commands.add_parser(
+        "booking-search", help="read saved Booking.com result pages and write listing records"
+    )
+    bsearch.add_argument("folder", type=Path)
+    bsearch.add_argument("pages", nargs="+", type=Path, help="page.html files from `browse`")
+    bsearch.add_argument(
+        "--criterion",
+        dest="criteria",
+        action="append",
+        default=[],
+        help="criterion id the search filters stand for; repeat as needed",
+    )
+
+    bproperty = commands.add_parser(
+        "booking-listing", help="add coordinates, photos, and crib policy from a property page"
+    )
+    bproperty.add_argument("folder", type=Path)
+    bproperty.add_argument("slug", help="listing slug written by booking-search")
+    bproperty.add_argument("page_dir", type=Path, help="folder `browse` wrote for the property")
 
     snap = commands.add_parser("render", help="snapshot a JavaScript page with hidden Chrome")
     snap.add_argument("url")
@@ -295,6 +325,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "airbnb-listing":
         return _airbnb_listing(args.folder.expanduser(), args.id)
+
+    if args.command == "booking-search":
+        return _booking_search(args)
+
+    if args.command == "booking-listing":
+        return _booking_listing(args)
 
     if args.command == "render":
         return _render(args)
@@ -520,6 +556,68 @@ def _airbnb_listing(root: Path, room_id: str) -> int:
         for line in lines[:3]:
             print(f"  {line}")
     print(f"{len(rooms)} bedrooms read; page kept under raw/{slug}/")
+    return 0
+
+
+def _booking_search(args: argparse.Namespace) -> int:
+    """Turn saved Booking.com result pages into new listing records."""
+    root = args.folder.expanduser()
+    try:
+        spec = load_spec(root / SPEC_NAME)
+        cards = {}
+        for page in args.pages:
+            for card in booking.parse_search_page(page.expanduser().read_text(encoding="utf-8")):
+                cards.setdefault(card.slug, card)
+    except (OSError, SpecError, NetError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+
+    stamp = _now_iso()
+    created = 0
+    for card in cards.values():
+        record = booking.to_listing_record(card, spec, stamp, spec.budget.currency)
+        path = record_path(root, record["slug"])
+        if path.exists():
+            continue
+        atomic_write(path, json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+        created += 1
+    search_record = {
+        "site": "booking",
+        "url": ", ".join(str(page) for page in args.pages),
+        "filters": {},
+        "criteria": list(args.criteria),
+        "run_at": stamp,
+        "results": len(cards),
+    }
+    name = f"booking-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+    atomic_write(root / "searches" / name, json.dumps(search_record, indent=2) + "\n")
+    print(f"{len(cards)} cards, {created} new records, search saved as {name}")
+    return 0
+
+
+def _booking_listing(args: argparse.Namespace) -> int:
+    """Patch a Booking.com record with what its saved property page shows."""
+    root = args.folder.expanduser()
+    page_dir = args.page_dir.expanduser()
+    if not record_path(root, args.slug).exists():
+        print(f"error: no listing {args.slug}; run booking-search first", file=sys.stderr)
+        return 1
+    try:
+        spec = load_spec(root / SPEC_NAME)
+        facts = booking.parse_property_page(
+            (page_dir / "page.html").read_text(encoding="utf-8"),
+            (page_dir / "page.txt").read_text(encoding="utf-8"),
+        )
+    except (OSError, SpecError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+
+    changes = booking.property_changes(spec, facts)
+    if not changes:
+        print(f"nothing readable in {page_dir}", file=sys.stderr)
+        return 1
+    add_patch(root, args.slug, changes=changes, reason=f"read from {page_dir}", by="lodging.py")
+    print(f"{args.slug}: patched {', '.join(sorted(changes))}")
     return 0
 
 
