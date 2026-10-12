@@ -54,3 +54,60 @@ def quote_dict(**fields: Any) -> dict[str, Any]:
     }
     raw.update(fields)
     return raw
+
+
+def build(
+    spec_raw: dict[str, Any],
+    listings: list[dict[str, Any]],
+    verdicts: list[dict[str, Any]] | None = None,
+    measurements: list[dict[str, Any]] | None = None,
+) -> Any:
+    """Parse a spec and listings and return the first property's spec and facts.
+
+    Returns
+    -------
+    tuple
+        ``(spec, facts)`` where facts cover all listings merged as one property.
+    """
+    from lodging_finder import facts, merge, records
+
+    spec = parse_spec(spec_raw)
+    parsed = [records.parse_listing(item) for item in listings]
+    prop = merge.merge_group(parsed)
+    verdict_objects = [records.parse_verdict(item) for item in verdicts or []]
+    measure_objects = [records.parse_measurement(item) for item in measurements or []]
+    return spec, facts.build_facts(prop, spec, verdict_objects, measure_objects)
+
+
+def measurement_dict(slug: str, measure: str, value: float | None, **fields: Any) -> dict[str, Any]:
+    """Return a measurement record with fields replaced."""
+    raw: dict[str, Any] = {
+        "slug": slug,
+        "measure": measure,
+        "value": value,
+        "unit": "minutes",
+        "source": "routing",
+        "precision": "house",
+        "computed_at": "2027-01-11T09:00:00+01:00",
+    }
+    raw.update(fields)
+    return raw
+
+
+def verdict_dict(criterion: str, level: str, **fields: Any) -> dict[str, Any]:
+    """Return a verdict with one independent quote, fields replaced."""
+    raw: dict[str, Any] = {
+        "slug": "alpha-house",
+        "criterion": criterion,
+        "level": level,
+        "evidence": [
+            {
+                "quote": "Review: we stepped onto the sand",
+                "source": "https://reviews.example/1",
+                "independent": True,
+            }
+        ],
+        "verified_at": "2027-01-11T09:00:00+01:00",
+    }
+    raw.update(fields)
+    return raw

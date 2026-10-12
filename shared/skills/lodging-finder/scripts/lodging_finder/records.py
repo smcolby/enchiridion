@@ -500,6 +500,9 @@ def parse_listing(raw: Any, path: str = "listing") -> Listing:
     """
     problems = schema.Problems()
     data = schema.mapping(problems, raw, path, _LISTING_KEYS, ("slug", "name", "url", "source"))
+
+    # An empty string means the same as a missing optional field
+    data = {key: value for key, value in data.items() if value != ""}
     currency = schema.read(problems, data, "currency", path, "str", "")
     if currency and not (len(currency) == 3 and currency.isupper()):
         message = f"expected a three-letter code, found {currency!r}"
