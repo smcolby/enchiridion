@@ -19,7 +19,7 @@ repo path is provided by the user or inferred from the working directory.
 ## Boot (run at session start)
 
 1. Read `index.md` — orient to existing wiki content and page count
-2. Read the last entry of `log.md` — check what was done most recently
+2. Read `git log -5` — check what was done most recently
 
 ---
 
@@ -42,7 +42,7 @@ Triggered by: "ingest this", "add this source", "process [file/URL]"
 
 **Write the source summary page**
 - Path: `wiki/sources/<slug>.md`
-- Frontmatter: `tags: [source]`, `created`, `updated`, `sources: 1`
+- Frontmatter: per the wiki's page-format contract in its `AGENTS.md`
 - Sections: Summary, Key Takeaways, Cross-references, Raw Source
 
 **Update entity and concept pages (run in parallel)**
@@ -54,7 +54,6 @@ Triggered by: "ingest this", "add this source", "process [file/URL]"
   when there are 3 or more independent updates
 
 **Update `wiki/overview.md`**
-- Add the new source to the source count
 - Revise the Summary if the new source shifts the overall picture
 - Add/update any Open Questions the source raises or answers
 
@@ -62,9 +61,10 @@ Triggered by: "ingest this", "add this source", "process [file/URL]"
 - Add an entry for each new page created (link + one-line description)
 - Update the entry for any existing page that changed significantly
 
-**Append to `log.md`**
-- Format: `## [YYYY-MM-DD] ingest | <source title>`
-- Include: pages created (N), pages updated (N), any contradictions flagged
+**Commit**
+- One commit per ingest unit, subject naming the source
+- Body records the pages touched at a conceptual level and any contradiction
+  flagged, which is the record the old `log.md` existed to keep
 
 ---
 
@@ -80,8 +80,7 @@ Triggered by: direct questions about wiki content
 3. Synthesize an answer with `[[page]]` citations
 4. Ask: "Should I save this as a wiki page?" — if yes, write to an appropriate
    path (e.g., `wiki/concepts/` or a new `wiki/analyses/` subdirectory)
-5. If saved: update `index.md` and append to `log.md` as
-   `## [YYYY-MM-DD] query | <question summary>`
+5. If saved: update `index.md` and commit with a body naming the question answered
 
 ---
 
@@ -91,7 +90,9 @@ Triggered by: "lint the wiki", "health check", "find orphan pages"
 
 ### Steps
 
-1. Run the following analysis via Bash:
+1. Run the wiki's own checker when one exists (`tools/check-wiki.py`): schema,
+   index coverage, and provenance gates. Fix gate failures before anything else.
+2. Run the following link-graph analysis via Bash:
 
 ```javascript
 // Save as a temp file and run with: node /tmp/wiki-lint.mjs
@@ -130,11 +131,9 @@ report.filter(r => r.outbound === 0).forEach(r => console.log(r.file));
 ```
 
 2. Search for contradiction markers: `grep -r "Contradiction\|⚠️" wiki/`
-3. Check `index.md` for pages not listed: diff index entries against
-   `find wiki -name "*.md"` output
-4. Report findings grouped by: broken links, orphans, contradictions, index gaps
-5. Ask user which issues to fix automatically vs. flag for human review
-6. Append to `log.md` as `## [YYYY-MM-DD] lint | N issues found, N fixed`
+3. Report findings grouped by: gate failures, broken links, orphans, contradictions
+4. Ask user which issues to fix automatically vs. flag for human review
+5. Commit any fixes with a body recording the issue counts found
 
 ---
 
@@ -160,37 +159,16 @@ Update the index on every ingest and every time a query result is saved as a pag
 
 ---
 
-## log.md format
-
-Append-only. One `##` entry per operation. Parseable with:
-
-```bash
-grep "^## \[" log.md | tail -10   # last 10 operations
-grep "ingest" log.md               # all ingests
-```
-
-Entry format:
-```markdown
-## [YYYY-MM-DD] ingest | Source Title
-- Pages created: N (list them)
-- Pages updated: N (list them)
-- Contradictions flagged: N
-```
-
----
-
 ## Wrap-up (mandatory after every ingest)
 
 Before ending any session that created or modified wiki pages:
 
-1. **Verify page count** — must match `index.md` header:
-   ```bash
-   find wiki -name "*.md" | wc -l   # must equal "Pages: N" in index.md
-   ```
+1. **Run the checks** — the wiki's checker must pass, which covers the page count
+   against the `index.md` header, index coverage, and the page-format contract
 2. **Update `index.md`** — correct the `Pages:` count and add entries for any
    new pages under the appropriate section header
-3. **Append to `log.md`** — one `##` entry per ingest/operation performed
-4. **Commit** — the user may ask for atomic commits; group by logical ingest unit
+3. **Commit** — one commit per logical ingest unit, with a body recording rationale
+   and any contradiction flagged
 
 Do not skip these steps even if the user has not asked for them. The index header
 comment says "Updated by wiki-ops on every ingest" — honour it on every ingest.
