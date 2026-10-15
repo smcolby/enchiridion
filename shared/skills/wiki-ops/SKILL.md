@@ -18,8 +18,9 @@ here.
 
 1. Find the wiki root: the working directory if it holds `AGENTS.md`,
    `index.md`, and `wiki/`; otherwise a path the user gives. Installed wikis
-   are also reachable as symlinks under `~/.claude/skills/` whose target
-   passes the same test. Never guess a path.
+   may also be symlinked beside this skill, in the skills directory it was
+   loaded from (the parent of `wiki-ops/`); accept a symlink target only if
+   it passes the same test. Never guess a path.
 2. Read `AGENTS.md`, `index.md`, and `git log -5`.
 3. Run `python3 tools/check-wiki.py` and note the baseline, so you can tell
    your failures and advisories from existing ones.
