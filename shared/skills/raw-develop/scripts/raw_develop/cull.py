@@ -33,12 +33,15 @@ class Verdict:
         Whether the image is a delete candidate.
     reasons : list of str
         Why it is a delete candidate.
+    flags : list of str
+        Short file-name tags for the same problems, such as ``blurry``.
     warnings : list of str
         Problems worth a visual check that do not by themselves justify deletion.
     """
 
     delete: bool
     reasons: list[str]
+    flags: list[str]
     warnings: list[str]
 
 
@@ -125,11 +128,14 @@ def judge(m: Measurement, group: Sequence[Measurement]) -> Verdict:
         Delete reasons and softer warnings.
     """
     reasons = []
+    flags = []
     others = [o.sharpness for o in group if o.name != m.name]
     if others and m.sharpness < SOFT_RATIO * statistics.median(others):
         reasons.append("soft compared with similar shots")
+        flags.append("blurry")
     if m.clipped > CLIPPED_LIMIT:
         reasons.append(f"blown highlights ({m.clipped:.0%} of the sensor clipped)")
+        flags.append("blown")
 
     warnings = []
     if m.needed_ev > DARK_EV:
@@ -138,7 +144,7 @@ def judge(m: Measurement, group: Sequence[Measurement]) -> Verdict:
         warnings.append(f"slow handheld shutter (1/{1 / (m.exposure_time or 1):.0f} s)")
     if m.f_number and m.f_number >= 16:
         warnings.append(f"f/{m.f_number:g}: diffraction, check sky for dust")
-    return Verdict(delete=bool(reasons), reasons=reasons, warnings=warnings)
+    return Verdict(delete=bool(reasons), reasons=reasons, flags=flags, warnings=warnings)
 
 
 def pick_best(group: Sequence[Measurement], deleted: set[str]) -> str:

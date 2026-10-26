@@ -34,6 +34,13 @@ to the RAW files (`_DSC4176.ARW.xmp`), JPEGs to `jpeg/`, and its decisions to
 `develop.yaml` in the shoot folder. Probes, previews, and sheets live in
 `~/.cache/raw-develop/`.
 
+JPEG names carry the triage so a file browser shows it without darktable:
+`{group}_{letter}_{flags}_{frame}.jpg`. Groups are numbered in capture order,
+series members get letters in capture order, the pick adds `best`, and flags
+name defects. Examples: `08_A_best_DSC4188.jpg`, `12_DSC4194.jpg`,
+`24_C_blink_DSC4216.jpg`. The sidecars keep the same triage as darktable
+ratings and tags. When names change, unchanged JPEGs are renamed, not rendered.
+
 ## The loop
 
 1. **Analyze.** `python <skill-dir>/scripts/develop.py analyze <shoot>`. It
@@ -52,8 +59,12 @@ to the RAW files (`_DSC4176.ARW.xmp`), JPEGs to `jpeg/`, and its decisions to
      `develop.py sheet <shoot> --focus <group> --center X Y`, with X and Y the
      eyes' position as fractions of the frame read off the cull sheet (about
      `0.5 0.36` for a centered headshot). Mark blinks and missed focus as
-     `delete: true` with a reason, and move `pick` to the best open-eyed,
-     sharp frame.
+     `delete: true` with a reason and a flag, and move `pick` to the best
+     open-eyed, sharp frame.
+   - Flags are short lowercase tags that land in the JPEG name. Analyze sets
+     `blurry` and `blown`. Add `blink`, `motion`, `missed-focus`, `dark`, or
+     another plain word for what the crop shows. `dust` is added automatically
+     where visible dust remains unhealed.
    - For each warning, look before deciding. A slow-shutter warning becomes a
      delete candidate only if the crop shows blur. A unique moment stays with
      its warning noted.
@@ -74,12 +85,14 @@ to the RAW files (`_DSC4176.ARW.xmp`), JPEGs to `jpeg/`, and its decisions to
    the shaded areas at full size. A blue-teal cast there takes
    `warm_shadows: 0.06` on the group. Re-running renders only the images that changed.
 5. **Render.** `develop.py render <shoot>` writes full-resolution JPEGs to
-   `jpeg/` (about 4 s each).
+   `jpeg/` under their triage names (about 4 s each).
 6. **Report.** Tell the user the group count, the picks, each delete candidate
    with its reason, each warning worth acting on (dust at f/16 and above, slow
    shutters), the number of dust heals, and anything a global edit cannot fix:
-   crops, horizon leveling, local adjustments. In darktable, delete candidates show as
-   rejected and picks as three stars, with `raw-develop|...` tags.
+   crops, horizon leveling, local adjustments. Point the user at the names in
+   `jpeg/`: `best` marks picks and flags mark likely deletions. In darktable,
+   delete candidates show as rejected and picks as three stars, with
+   `raw-develop|...` tags.
 
 ## Guardrails
 

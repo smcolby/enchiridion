@@ -41,6 +41,7 @@ RING_OUTER = 1.6
 RING_VARIATION = 0.05
 SOURCE_COST = 0.06
 MAX_HEALS = 300
+RESIDUAL_DEPTH = 0.04
 
 
 @dataclass(frozen=True)
@@ -314,17 +315,56 @@ def plan_heals(frame: FrameMaps, spots: Sequence[Spot]) -> list[Heal]:
     return heals[:MAX_HEALS]
 
 
-def to_json(heals: dict[str, list[Heal]], spots: Sequence[Spot]) -> dict:
-    """Return a JSON-ready record of the dust map and planned heals."""
+def residual(frame: FrameMaps, spots: Sequence[Spot], heals: Sequence[Heal]) -> int:
+    """Count clearly visible spots in a frame that were left unhealed.
+
+    Parameters
+    ----------
+    frame : FrameMaps
+        Measures of the frame.
+    spots : sequence of Spot
+        Mapped spots, in half-size sensor pixels.
+    heals : sequence of Heal
+        Heals planned for the frame.
+
+    Returns
+    -------
+    int
+        Spots darker than ``RESIDUAL_DEPTH`` on a background smooth enough to
+        show them, with no heal at their position.
+    """
+    h, w = frame.texture.shape
+    healed = [(heal.x * w, heal.y * h) for heal in heals]
+    count = 0
+    for s in spots:
+        x, y = round(s.x), round(s.y)
+        if not (0 <= x < w and 0 <= y < h):
+            continue
+        if frame.texture[y, x] > VISIBLE_TEXTURE or frame.depth[y, x] < RESIDUAL_DEPTH:
+            continue
+        if any(math.hypot(s.x - hx, s.y - hy) < 3 for hx, hy in healed):
+            continue
+        count += 1
+    return count
+
+
+def to_json(heals: dict[str, list[Heal]], spots: Sequence[Spot], residuals: dict[str, int]) -> dict:
+    """Return a JSON-ready record of the dust map, planned heals, and residual counts."""
     return {
         "spots": [asdict(s) for s in spots],
         "heals": {stem: [asdict(h) for h in hs] for stem, hs in heals.items()},
+        "residual": residuals,
     }
 
 
 def heals_from_json(doc: dict) -> dict[str, list[Heal]]:
     """Rebuild planned heals from :func:`to_json` output."""
     return {stem: [Heal(**h) for h in hs] for stem, hs in doc.get("heals", {}).items()}
+
+
+def residual_from_json(doc: dict) -> dict[str, int]:
+    """Return unhealed visible spot counts from :func:`to_json` output."""
+    return {stem: int(n) for stem, n in doc.get("residual", {}).items()}
 
 
 def _flatten(luminance: np.ndarray) -> np.ndarray:

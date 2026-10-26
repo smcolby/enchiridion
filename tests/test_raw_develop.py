@@ -41,6 +41,8 @@ modules = importlib.import_module("raw_develop.modules")
 plan = importlib.import_module("raw_develop.plan")
 xmp = importlib.import_module("raw_develop.xmp")
 dust = importlib.import_module("raw_develop.dust")
+naming = importlib.import_module("raw_develop.naming")
+render = importlib.import_module("raw_develop.render")
 Measurement = importlib.import_module("raw_develop.analysis").Measurement
 Shoot = importlib.import_module("raw_develop.shoot").Shoot
 
@@ -495,3 +497,120 @@ def test_sidecar_attaches_masks_to_the_last_history_item(tmp_path: Path) -> None
 
     assert text.count(f'darktable:mask_num="{len(steps) - 1}"') == 2
     assert xmp.read_history(_write(tmp_path / "s.xmp", text)) == steps
+
+
+@pytest.mark.parametrize(("index", "letter"), [(0, "A"), (25, "Z"), (26, "AA"), (27, "AB")])
+def test_series_letters_continue_past_z(index: int, letter: str) -> None:
+    assert naming.letters(index) == letter
+
+
+def _named_plan() -> tuple[Any, dict]:
+    frames = {
+        "_DSC0003": _measurement("_DSC0003", captured=_at(0)),
+        "_DSC0001": _measurement("_DSC0001", captured=_at(60)),
+        "_DSC0002": _measurement("_DSC0002", captured=_at(30)),
+        "_DSC0009": _measurement("_DSC0009", captured=_at(900), f_number=22.0),
+    }
+    reviewed = plan.Plan(
+        dust_min_f=11.0,
+        groups={
+            "g07": plan.GroupPlan(images=["_DSC0009"], pick="_DSC0009", look="landscape"),
+            "g01": plan.GroupPlan(
+                images=["_DSC0003", "_DSC0001", "_DSC0002"], pick="_DSC0002", look="people"
+            ),
+        },
+        images={"_DSC0001": plan.ImagePlan(delete=True, flags=["blink"])},
+    )
+    return reviewed, frames
+
+
+def test_names_series_by_capture_order_with_best_and_flags() -> None:
+    reviewed, frames = _named_plan()
+
+    names = naming.output_names(reviewed, frames)
+
+    assert names == {
+        "_DSC0003": "01_A_DSC0003.jpg",
+        "_DSC0002": "01_B_best_DSC0002.jpg",
+        "_DSC0001": "01_C_blink_DSC0001.jpg",
+        "_DSC0009": "02_DSC0009.jpg",
+    }
+
+
+def test_marks_dust_only_where_visible_spots_remain_unhealed() -> None:
+    reviewed, frames = _named_plan()
+
+    names = naming.output_names(reviewed, frames, residual_dust={"_DSC0009": 2})
+
+    assert names["_DSC0009"] == "02_dust_DSC0009.jpg"
+
+
+def test_rejects_flags_that_are_not_file_name_tags(tmp_path: Path) -> None:
+    import yaml
+
+    doc = {
+        "groups": {"g01": {"images": ["a"], "pick": "a", "look": "people"}},
+        "images": {"a": {"flags": ["Eyes Closed"]}},
+    }
+    path = _write(tmp_path / "develop.yaml", yaml.safe_dump(doc))
+
+    with pytest.raises(plan.PlanError):
+        plan.load(path)
+
+
+class _NoRenders:
+    """Stands in for darktable where a test expects no rendering at all."""
+
+    def render(self, *args: Any, **kwargs: Any) -> None:
+        raise AssertionError("an unchanged image was rendered again")
+
+
+def _render_shoot(tmp_path: Path, stems: list[str]) -> tuple[Any, dict[str, dict[str, str]]]:
+    import hashlib
+
+    (tmp_path / "trip/raw").mkdir(parents=True)
+    (tmp_path / "trip/jpeg").mkdir()
+    for stem in stems:
+        (tmp_path / f"trip/raw/{stem}.ARW").write_bytes(b"")
+    shoot = Shoot(root=tmp_path / "trip", cache=tmp_path / "cache")
+    texts = {s: xmp.render_sidecar(f"{s}.ARW", [], 1, [s]) for s in stems}
+    digests = {s: hashlib.sha256(f"{texts[s]}|0".encode()).hexdigest() for s in stems}
+    return shoot, {"texts": texts, "digests": digests}
+
+
+def test_renames_an_unchanged_jpeg_instead_of_rendering_it(tmp_path: Path) -> None:
+    import json
+
+    shoot, made = _render_shoot(tmp_path, ["a"])
+    (shoot.jpeg_dir / "a.jpg").write_bytes(b"jpeg a")
+    shoot.cache.mkdir()
+    (shoot.cache / "render-state.json").write_text(json.dumps({"a": made["digests"]["a"]}))
+
+    outcomes = render.render_all(
+        shoot, made["texts"], _NoRenders(), 1, False, names={"a": "01_A_best_a.jpg"}
+    )
+
+    assert (shoot.jpeg_dir / "01_A_best_a.jpg").read_bytes() == b"jpeg a"
+    assert not (shoot.jpeg_dir / "a.jpg").exists()
+    assert [(o.rendered, o.renamed) for o in outcomes] == [(False, True)]
+
+
+def test_swaps_names_between_two_jpegs_without_losing_either(tmp_path: Path) -> None:
+    import json
+
+    shoot, made = _render_shoot(tmp_path, ["a", "b"])
+    (shoot.jpeg_dir / "01_A_a.jpg").write_bytes(b"jpeg a")
+    (shoot.jpeg_dir / "01_B_b.jpg").write_bytes(b"jpeg b")
+    state = {
+        "a": {"digest": made["digests"]["a"], "file": "01_A_a.jpg"},
+        "b": {"digest": made["digests"]["b"], "file": "01_B_b.jpg"},
+    }
+    shoot.cache.mkdir()
+    (shoot.cache / "render-state.json").write_text(json.dumps(state))
+
+    render.render_all(
+        shoot, made["texts"], _NoRenders(), 1, False, names={"a": "01_B_b.jpg", "b": "01_A_a.jpg"}
+    )
+
+    assert (shoot.jpeg_dir / "01_B_b.jpg").read_bytes() == b"jpeg a"
+    assert (shoot.jpeg_dir / "01_A_a.jpg").read_bytes() == b"jpeg b"

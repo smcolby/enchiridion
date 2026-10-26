@@ -6,6 +6,7 @@ import statistics
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 
 from .analysis import Measurement, probe_path
 from .cull import synced_exposures
@@ -54,11 +55,14 @@ class Outcome:
         Whether the sidecar next to the RAW was rewritten.
     rendered : bool
         Whether a JPEG was rendered, as opposed to skipped as up to date.
+    renamed : bool
+        Whether an existing JPEG moved to a new name.
     """
 
     stem: str
     sidecar_changed: bool
     rendered: bool
+    renamed: bool = False
 
 
 def sidecars(
@@ -136,6 +140,7 @@ def render_all(
     preview: bool,
     only: Sequence[str] = (),
     force_sidecars: bool = False,
+    names: dict[str, str] | None = None,
 ) -> list[Outcome]:
     """Write sidecars next to the RAWs and render the JPEGs that changed.
 
@@ -156,6 +161,10 @@ def render_all(
     force_sidecars : bool, optional
         Replace sidecars edited outside this tool, and JPEGs it did not render.
         Defaults to False.
+    names : dict of str to str, optional
+        Output file name by stem, from :func:`naming.output_names`. Defaults to
+        ``<stem>.jpg``. A file rendered under an earlier name is renamed rather
+        than rendered again when its edit is unchanged.
 
     Returns
     -------
@@ -184,37 +193,66 @@ def render_all(
             f"edited outside raw-develop: {', '.join(owned)}; pass --force to replace them"
         )
     state_path = shoot.cache / ("preview-state.json" if preview else "render-state.json")
-    state = json.loads(state_path.read_text()) if state_path.exists() else {}
+    state = _load_state(state_path)
     out_dir = shoot.preview_dir if preview else shoot.jpeg_dir
+    target = {s: (names or {}).get(s, f"{s}.jpg") for s in stems}
+    ours = {entry["file"] for entry in state.values()}
 
     # Never overwrite a JPEG this tool did not render, such as an earlier manual export
-    foreign = [s for s in stems if (out_dir / f"{s}.jpg").exists() and s not in state]
+    foreign = [target[s] for s in stems if (out_dir / target[s]).exists() and target[s] not in ours]
     if foreign and not force_sidecars:
         raise OutputConflictError(
             f"{len(foreign)} JPEGs in {out_dir} were not rendered by raw-develop "
             f"({', '.join(foreign[:5])}); pass --force to replace them"
         )
 
-    def one(stem: str) -> tuple[Outcome, str]:
+    # Move files whose name changed, through temporary names so swaps cannot collide
+    moving = {}
+    for stem in stems:
+        previous = state.get(stem)
+        if previous and previous["file"] != target[stem] and (out_dir / previous["file"]).exists():
+            temporary = out_dir / f".{stem}.moving.jpg"
+            (out_dir / previous["file"]).rename(temporary)
+            moving[stem] = temporary
+    for stem, temporary in moving.items():
+        temporary.replace(out_dir / target[stem])
+        state[stem] = {**state[stem], "file": target[stem]}
+
+    def one(stem: str) -> tuple[Outcome, dict[str, str]]:
         raw = raws[stem]
         sidecar = shoot.sidecar(raw)
         changed = write_sidecar(sidecar, texts[stem], force=force_sidecars)
-        out = out_dir / f"{stem}.jpg"
+        out = out_dir / target[stem]
         size = PREVIEW_SIZE if preview else 0
-        digest = hashlib.sha256(f"{texts[stem]}|{size}".encode()).hexdigest()
+        entry = {
+            "digest": hashlib.sha256(f"{texts[stem]}|{size}".encode()).hexdigest(),
+            "file": target[stem],
+        }
 
         # Skip renders whose sidecar and size match the last render of this output
-        if out.exists() and state.get(stem) == digest:
-            return Outcome(stem, changed, rendered=False), digest
+        if out.exists() and state.get(stem) == entry:
+            return Outcome(stem, changed, rendered=False, renamed=stem in moving), entry
         dt.render(raw, out, sidecar=sidecar, size=size)
-        return Outcome(stem, changed, rendered=True), digest
+        return Outcome(stem, changed, rendered=True, renamed=stem in moving), entry
 
     with ThreadPoolExecutor(jobs) as pool:
         results = list(pool.map(one, stems))
-    state.update({o.stem: digest for o, digest in results})
+    state.update({o.stem: entry for o, entry in results})
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_text(json.dumps(state, indent=1))
     return [o for o, _ in results]
+
+
+def _load_state(path: Path) -> dict[str, dict[str, str]]:
+    if not path.exists():
+        return {}
+    raw = json.loads(path.read_text())
+
+    # Older state files kept only a digest per stem, for files named after the stem
+    return {
+        stem: value if isinstance(value, dict) else {"digest": value, "file": f"{stem}.jpg"}
+        for stem, value in raw.items()
+    }
 
 
 def _load_heals(shoot: Shoot) -> dict[str, list[Heal]]:

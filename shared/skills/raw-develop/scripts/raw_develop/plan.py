@@ -5,6 +5,7 @@ reviewed record: re-running ``analyze`` only adds photos it has not seen and
 drops photos that no longer exist, leaving every existing entry as edited.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -27,10 +28,14 @@ HEADER = """\
 #   groups.<id>.note    free text from the review
 #   images.<name>.delete    delete candidate (rejected in darktable, still exported)
 #   images.<name>.reasons   why it is a delete candidate
+#   images.<name>.flags     short tags in the JPEG name: blurry, blown, blink, motion, ...
 #   images.<name>.warnings  worth a visual check
 #   images.<name>.ev        stops added to this image
 #   dust_min_f  heal mapped sensor dust on frames at this f-number or smaller apertures
 """
+
+
+FLAG = re.compile(r"^[a-z][a-z0-9-]*$")
 
 
 class PlanError(Exception):
@@ -56,6 +61,7 @@ class ImagePlan:
 
     delete: bool = False
     reasons: list[str] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     ev: float = 0.0
 
@@ -135,7 +141,9 @@ def update(plan: Plan, measurements: Sequence[Measurement]) -> tuple[Plan, list[
         )
         for m in members:
             v = verdicts[m.name]
-            plan.images[m.stem] = ImagePlan(delete=v.delete, reasons=v.reasons, warnings=v.warnings)
+            plan.images[m.stem] = ImagePlan(
+                delete=v.delete, reasons=v.reasons, flags=v.flags, warnings=v.warnings
+            )
     return plan, [m.stem for m in fresh]
 
 
@@ -155,7 +163,8 @@ def load(path: Path) -> Plan:
     Raises
     ------
     PlanError
-        If an image sits in two groups, a pick is outside its group, or a look is unknown.
+        If an image sits in two groups, a pick is outside its group, a look is
+        unknown, or a flag is not a lowercase file-name tag.
     """
     if not path.exists():
         return Plan()
@@ -200,6 +209,10 @@ def _validate(plan: Plan) -> None:
             seen[stem] = gid
     if plan.look not in LOOKS:
         raise PlanError(f"unknown default look {plan.look!r}, use one of {sorted(LOOKS)}")
+    for stem, image in plan.images.items():
+        bad = [f for f in image.flags if not FLAG.match(f)]
+        if bad:
+            raise PlanError(f"{stem}: flags must be lowercase words or hyphens, got {bad}")
     missing = set(plan.images) - set(seen)
     if missing:
         raise PlanError(f"images missing from every group: {', '.join(sorted(missing))}")

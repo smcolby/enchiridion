@@ -7,7 +7,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import analysis, dust, plan, render, sheets
+from . import analysis, dust, naming, plan, render, sheets
 from .darktable import Darktable, DarktableError, cli_version, find_cli
 from .shoot import Shoot
 from .xmp import SidecarConflictError
@@ -188,20 +188,29 @@ def _dust(shoot: Shoot, min_f: float, jobs: int) -> int:
     scene = [group_index[g] for g in groups]
     spots = dust.fixed_spots(frames, scene)
     spots += dust.consensus_spots(frames, scene, spots)
-    heals = {
-        stem: dust.plan_heals(f, spots + dust.local_spots(f, spots))
-        for stem, f in zip(stems, frames, strict=True)
-    }
-    (shoot.cache / "dust.json").write_text(json.dumps(dust.to_json(heals, spots), indent=1))
+    heals = {}
+    residuals = {}
+    for stem, f in zip(stems, frames, strict=True):
+        frame_spots = spots + dust.local_spots(f, spots)
+        heals[stem] = dust.plan_heals(f, frame_spots)
+        residuals[stem] = dust.residual(f, frame_spots, heals[stem])
+    doc = dust.to_json(heals, spots, residuals)
+    (shoot.cache / "dust.json").write_text(json.dumps(doc, indent=1))
     current.dust_min_f = min_f
     plan.dump(current, shoot.plan_path)
 
     print(f"{len(spots)} spots mapped")
     for stem in sorted(heals):
-        print(f"  {stem}  {len(heals[stem])} heals")
+        left = f", {residuals[stem]} visible spots left" if residuals[stem] else ""
+        print(f"  {stem}  {len(heals[stem])} heals{left}")
     for page in sheets.dust_sheets(shoot, measurements, heals, shoot.sheet_dir):
         print(f"dust sheet: {page}")
     return 0
+
+
+def _residual(shoot: Shoot) -> dict[str, int]:
+    path = shoot.cache / "dust.json"
+    return dust.residual_from_json(json.loads(path.read_text())) if path.exists() else {}
 
 
 def _expand(current: plan.Plan, names: list[str]) -> list[str]:
@@ -233,12 +242,24 @@ def _render(shoot: Shoot, preview: bool, only: list[str], force: bool, jobs: int
     current = plan.load(shoot.plan_path)
     measurements = _load_measurements(shoot)
     texts, evs = render.sidecars(shoot, current, measurements)
+    names = None if preview else naming.output_names(current, measurements, _residual(shoot))
     outcomes = render.render_all(
-        shoot, texts, _darktable(shoot, jobs), jobs, preview, _expand(current, only), force
+        shoot,
+        texts,
+        _darktable(shoot, jobs),
+        jobs,
+        preview,
+        _expand(current, only),
+        force,
+        names,
     )
     rendered = sum(o.rendered for o in outcomes)
+    renamed = sum(o.renamed for o in outcomes)
     changed = sum(o.sidecar_changed for o in outcomes)
-    print(f"{rendered} rendered, {len(outcomes) - rendered} up to date, {changed} sidecars updated")
+    print(
+        f"{rendered} rendered, {renamed} renamed, {len(outcomes) - rendered} up to date, "
+        f"{changed} sidecars updated"
+    )
     if preview:
         pages = sheets.group_sheets(
             current, measurements, sheets.rendered_preview(shoot), shoot.sheet_dir, "review", evs
