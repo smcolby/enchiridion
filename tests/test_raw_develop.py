@@ -158,6 +158,26 @@ def test_with_chroma_sets_global_chroma_and_vibrance() -> None:
     assert (floats[17], floats[29]) == pytest.approx((0.19, 0.02))
 
 
+def test_warm_shadows_lifts_shadows_toward_orange_without_saturation_boost() -> None:
+    step = modules.with_warm_shadows(modules.library()["colorfulness_standard"], 0.06)
+
+    floats = struct.unpack(f"<{len(step.params) // 4}f", step.params)
+    assert (floats[1], floats[2], floats[22]) == pytest.approx((0.06, 45.0, 0.0))
+
+
+def test_build_history_applies_warm_shadows_only_when_set() -> None:
+    probe = xmp.read_history(PROBE)
+
+    plain = looks.build_history(probe, looks.LOOKS["landscape"], 0.0)
+    warmed = looks.build_history(probe, looks.LOOKS["landscape"], 0.0, warm_shadows=0.06)
+
+    def color(steps: list) -> bytes:
+        return next(s for s in steps if s.operation == "colorbalancergb").params
+
+    assert struct.unpack_from("<f", color(plain), 4)[0] == 0.0
+    assert struct.unpack_from("<f", color(warmed), 4)[0] == pytest.approx(0.06)
+
+
 def test_build_history_replaces_exposure_and_appends_the_look() -> None:
     probe = xmp.read_history(PROBE)
 
@@ -269,6 +289,15 @@ def test_warns_on_slow_handheld_shutter(exposure_time: float, warned: bool) -> N
     warnings = cull.judge(m, [m]).warnings
 
     assert any("slow handheld" in w for w in warnings) is warned
+
+
+def test_warns_when_a_frame_needs_a_large_push() -> None:
+    # Key 0.016 needs log2(0.1845 / 0.016) = +3.5 EV
+    m = _measurement("a", key=0.016)
+
+    warnings = cull.judge(m, [m]).warnings
+
+    assert any("check shade for blue" in w for w in warnings)
 
 
 def test_picks_the_sharpest_frame_that_is_not_a_delete_candidate() -> None:

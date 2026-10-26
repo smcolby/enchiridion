@@ -95,7 +95,9 @@ def sidecars(
             image = plan.images.get(m.stem, ImagePlan())
             ev = evs[m.name] + group.ev + image.ev
             applied[m.stem] = ev
-            steps = build_history(histories[m.stem], LOOKS[group.look], ev, calibration)
+            steps = build_history(
+                histories[m.stem], LOOKS[group.look], ev, calibration, group.warm_shadows
+            )
             is_pick = m.stem == group.pick
             if image.delete:
                 rating = REJECTED

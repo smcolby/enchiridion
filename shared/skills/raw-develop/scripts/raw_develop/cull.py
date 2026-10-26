@@ -18,7 +18,7 @@ GROUP_MAX_DISTANCE = 0.3
 GROUP_MAX_COLOR_DISTANCE = 0.25
 SOFT_RATIO = 0.5
 CLIPPED_LIMIT = 0.05
-DARK_EV = 4.0
+DARK_EV = 3.0
 STABILIZATION_STOPS = 2.0
 CROP_FACTOR = 1.5
 
@@ -133,7 +133,7 @@ def judge(m: Measurement, group: Sequence[Measurement]) -> Verdict:
 
     warnings = []
     if m.needed_ev > DARK_EV:
-        warnings.append(f"very dark, needs +{m.needed_ev:.1f} EV")
+        warnings.append(f"pushed +{m.needed_ev:.1f} EV, check shade for blue")
     if _slow_shutter(m):
         warnings.append(f"slow handheld shutter (1/{1 / (m.exposure_time or 1):.0f} s)")
     if m.f_number and m.f_number >= 16:

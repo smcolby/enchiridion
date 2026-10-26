@@ -23,6 +23,7 @@ HEADER = """\
 #   groups.<id>.look    landscape or people
 #   groups.<id>.sync    one exposure and white balance for the whole group
 #   groups.<id>.ev      stops added to every image in the group
+#   groups.<id>.warm_shadows  shadow warming (0.06 typical) for blue shade in pushed frames
 #   groups.<id>.note    free text from the review
 #   images.<name>.delete    delete candidate (rejected in darktable, still exported)
 #   images.<name>.reasons   why it is a delete candidate
@@ -44,6 +45,7 @@ class GroupPlan:
     look: str
     sync: bool = True
     ev: float = 0.0
+    warm_shadows: float = 0.0
     note: str = ""
 
 

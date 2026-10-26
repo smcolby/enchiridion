@@ -47,13 +47,24 @@ module carries another file's as-shot coefficients, even when the numbers differ
 by under 1%. Copying a whole edit from one photo to others in darktable carries
 the same risk.
 
+## Pushed shadows
+
+A frame that needs more than about +3 EV (the f/22 frames on a bright day
+needed +3.5) lifts shade lit by open sky into a visible blue-teal cast, and the
+colorfulness presets' +25% shadow saturation strengthens it. White balance
+cannot fix it without turning the sunlit areas yellow: warming the whole frame
+from 4400 K to 5000 K neutralized the average but made the rock yellow-green.
+`warm_shadows` instead lifts the shadows toward orange (hue 45 degrees) and
+removes the shadow saturation boost. A value of 0.06 matched a frame shot a minute
+earlier at f/9.
+
 ## Culling measures
 
 | Measure | Source | Use |
 |---|---|---|
 | sharpness | Laplacian variance of the 3 sharpest tiles on an 8x6 grid, half-size decode | compared only within a group, and under half the group median flags "soft" |
 | clipped | photosites at 97% of the sensor white level | over 5% flags "blown highlights" |
-| needed EV | exposure before clamping to -1..+3.5 | over +4 warns "very dark" |
+| needed EV | exposure before clamping to -1..+3.5 | over +3 warns that shade may turn blue |
 | slow shutter | shutter longer than 4 / full-frame focal length | warns, assuming 2 stops of stabilization |
 | aperture | f/16 and smaller | warns about diffraction softening and visible sensor dust |
 | grouping | capture gap under 180 s, thumbnail distance under 0.3, color distance under 0.25 | chains consecutive frames |

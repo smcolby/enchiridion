@@ -45,7 +45,11 @@ BASE_MODULES = ("lens", "denoise_chroma", "tone_equalizer_soft", "sharpen_aa_fil
 
 
 def build_history(
-    probe: list[Step], look: Look, ev: float, calibration: Step | None = None
+    probe: list[Step],
+    look: Look,
+    ev: float,
+    calibration: Step | None = None,
+    warm_shadows: float = 0.0,
 ) -> list[Step]:
     """Return the full history for one image.
 
@@ -62,6 +66,8 @@ def build_history(
         across a group. Defaults to this image's own. The ``temperature`` step always
         stays the image's own: darktable renders a color cast when that module carries
         another file's as-shot coefficients.
+    warm_shadows : float, optional
+        Shadow warming for heavily pushed frames, as a fraction. Defaults to 0 (off).
 
     Returns
     -------
@@ -78,7 +84,10 @@ def build_history(
 
     library = modules.library()
     steps += [library[name] for name in BASE_MODULES]
-    steps.append(modules.with_chroma(library[look.colorfulness], look.chroma, look.vibrance))
+    color = modules.with_chroma(library[look.colorfulness], look.chroma, look.vibrance)
+    if warm_shadows:
+        color = modules.with_warm_shadows(color, warm_shadows)
+    steps.append(color)
     if look.local_contrast is not None:
         steps.append(modules.local_contrast(look.local_contrast))
     return steps

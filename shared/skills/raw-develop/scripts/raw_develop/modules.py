@@ -19,8 +19,12 @@ DATA = Path(__file__).parent / "data/modules.json"
 _EXPOSURE = struct.Struct("<iffffi")
 
 # colorbalancergb v5 float offsets
+_CB_SHADOWS_CHROMA = 1 * 4
+_CB_SHADOWS_HUE = 2 * 4
 _CB_CHROMA_GLOBAL = 17 * 4
+_CB_SATURATION_SHADOWS = 22 * 4
 _CB_VIBRANCE = 29 * 4
+_WARM_HUE_DEGREES = 45.0
 
 # channelmixerrgb v3: four enums after 24 floats and 6 booleans, then x, y, temperature
 _CM_TEMPERATURE = 136 + 8
@@ -112,6 +116,33 @@ def with_chroma(step: Step, chroma: float, vibrance: float) -> Step:
     raw = bytearray(step.params)
     struct.pack_into("<f", raw, _CB_CHROMA_GLOBAL, chroma)
     struct.pack_into("<f", raw, _CB_VIBRANCE, vibrance)
+    return replace(step, params=bytes(raw))
+
+
+def with_warm_shadows(step: Step, amount: float) -> Step:
+    """Shift the shadows of a color balance rgb step toward orange.
+
+    Counters the blue-teal cast that shade lit by open sky picks up when an
+    underexposed frame is pushed several stops. The shadow saturation boost of
+    the colorfulness presets is removed at the same time, since it amplifies
+    that cast.
+
+    Parameters
+    ----------
+    step : Step
+        A colorbalancergb v5 step.
+    amount : float
+        Shadow lift chroma as a fraction; 0.06 neutralized a +3.5 EV push in testing.
+
+    Returns
+    -------
+    Step
+        A copy with the shadow lift and shadow saturation replaced.
+    """
+    raw = bytearray(step.params)
+    struct.pack_into("<f", raw, _CB_SHADOWS_CHROMA, amount)
+    struct.pack_into("<f", raw, _CB_SHADOWS_HUE, _WARM_HUE_DEGREES)
+    struct.pack_into("<f", raw, _CB_SATURATION_SHADOWS, 0.0)
     return replace(step, params=bytes(raw))
 
 

@@ -61,7 +61,9 @@ to the RAW files (`_DSC4176.ARW.xmp`), JPEGs to `jpeg/`, and its decisions to
      candidates are photos with a defect, and alternates keep their default rating.
 3. **Preview.** `develop.py render <shoot> --preview`, then read every review
    sheet. Fix exposure with `ev` on the group or image in 0.3-stop steps, and
-   change a group's look if it reads wrong. Re-running renders only the images that changed.
+   change a group's look if it reads wrong. For frames warned as pushed, crop
+   the shaded areas at full size. A blue-teal cast there takes
+   `warm_shadows: 0.06` on the group. Re-running renders only the images that changed.
 4. **Render.** `develop.py render <shoot>` writes full-resolution JPEGs to
    `jpeg/` (about 4 s each).
 5. **Report.** Tell the user the group count, the picks, each delete candidate
