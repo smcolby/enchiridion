@@ -16,6 +16,7 @@ import pytest
 pytest.importorskip("numpy")
 pytest.importorskip("rawpy")
 pytest.importorskip("PIL")
+pytest.importorskip("scipy")
 
 REPO = Path(__file__).parents[1]
 
@@ -39,6 +40,7 @@ looks = importlib.import_module("raw_develop.looks")
 modules = importlib.import_module("raw_develop.modules")
 plan = importlib.import_module("raw_develop.plan")
 xmp = importlib.import_module("raw_develop.xmp")
+dust = importlib.import_module("raw_develop.dust")
 Measurement = importlib.import_module("raw_develop.analysis").Measurement
 Shoot = importlib.import_module("raw_develop.shoot").Shoot
 
@@ -406,3 +408,90 @@ def test_shoot_without_raw_folder_is_an_error(tmp_path: Path) -> None:
 def _write(path: Path, text: str) -> Path:
     path.write_text(text, encoding="utf-8")
     return path
+
+
+def _sky(spots: list[tuple[int, int, float]], seed: int, edge_at: int | None = None) -> Any:
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:300, 0:400].astype(np.float32)
+    sky = 1000.0 + 0.2 * yy + rng.normal(0, 2.0, (300, 400)).astype(np.float32)
+    for x, y, depth in spots:
+        sky *= 1 - depth * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * 5.0**2))
+    if edge_at is not None:
+        sky[:, edge_at:] *= 0.7
+    return sky
+
+
+def test_finds_a_spot_fixed_across_two_scene_groups() -> None:
+    frames = [dust.frame_maps(_sky([(150, 120, 0.15)], seed)) for seed in (1, 2, 3)]
+
+    spots = dust.fixed_spots(frames, groups=[0, 0, 1])
+
+    assert len(spots) == 1
+    assert (spots[0].x, spots[0].y) == pytest.approx((150, 120), abs=3)
+
+
+def test_ignores_a_spot_seen_in_only_one_scene_group() -> None:
+    frames = [dust.frame_maps(_sky([(150, 120, 0.15)], 1)), dust.frame_maps(_sky([], 2))]
+
+    spots = dust.fixed_spots(frames, groups=[0, 1])
+
+    assert spots == []
+
+
+def test_finds_a_strong_local_spot_on_smooth_sky() -> None:
+    frame = dust.frame_maps(_sky([(200, 150, 0.2)], 4))
+
+    spots = dust.local_spots(frame, known=[])
+
+    assert [(round(s.x), round(s.y)) for s in spots] == [(200, 150)]
+
+
+def test_plans_a_normalized_heal_with_a_source_clear_of_other_spots() -> None:
+    spots = [dust.Spot(150.0, 120.0, 12.5), dust.Spot(200.0, 120.0, 12.5)]
+    frame = dust.frame_maps(_sky([(150, 120, 0.15), (200, 120, 0.15)], 5))
+
+    heals = dust.plan_heals(frame, spots)
+
+    assert len(heals) == 2
+    first = heals[0]
+    assert (first.x, first.y) == pytest.approx((150 / 400, 120 / 300))
+    assert first.radius == pytest.approx(12.5 * dust.HEAL_SCALE / 300)
+    source_px = (first.source_x * 400, first.source_y * 300)
+    assert abs(source_px[0] - 200) + abs(source_px[1] - 120) > 2 * 12.5 * dust.HEAL_SCALE
+
+
+def test_skips_a_spot_on_an_edge_rather_than_transplanting_it() -> None:
+    frame = dust.frame_maps(_sky([(150, 120, 0.15)], 6, edge_at=160))
+
+    heals = dust.plan_heals(frame, [dust.Spot(150.0, 120.0, 12.5)])
+
+    assert heals == []
+
+
+def test_retouch_heals_each_spot_from_a_group_mask() -> None:
+    heals = [dust.Heal(0.2, 0.3, 0.01, 0.25, 0.3), dust.Heal(0.6, 0.1, 0.02, 0.6, 0.15)]
+    template = next(s for s in xmp.read_history(PROBE) if s.operation == "exposure")
+
+    step, masks = modules.retouch(heals, template)
+
+    first_slot = struct.unpack_from("<iiiifi3ffi", step.params, 0)
+    blend = xmp.decode_params(step.blendop_params)
+    group = masks[-1]
+    assert len(step.params) == 13260
+    assert (first_slot[0], first_slot[2], first_slot[-1]) == (masks[0].formid, 2, 2)
+    assert struct.unpack_from("<i", blend, 24)[0] == group.formid
+    assert group.count == 2
+    assert struct.unpack("<4f", masks[0].points) == pytest.approx((0.2, 0.3, 0.01, 0.006))
+
+
+def test_sidecar_attaches_masks_to_the_last_history_item(tmp_path: Path) -> None:
+    probe = xmp.read_history(PROBE)
+    step, masks = modules.retouch([dust.Heal(0.2, 0.3, 0.01, 0.25, 0.3)], probe[-1])
+    steps = [*probe, step]
+
+    text = xmp.render_sidecar("a.ARW", steps, 1, [], masks=masks)
+
+    assert text.count(f'darktable:mask_num="{len(steps) - 1}"') == 2
+    assert xmp.read_history(_write(tmp_path / "s.xmp", text)) == steps

@@ -7,11 +7,13 @@ database of the machine running it.
 
 import json
 import struct
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
-from .xmp import Step
+from .dust import Heal
+from .xmp import MaskForm, Step, decode_params
 
 DATA = Path(__file__).parent / "data/modules.json"
 
@@ -28,6 +30,24 @@ _WARM_HUE_DEGREES = 45.0
 
 # channelmixerrgb v3: four enums after 24 floats and 6 booleans, then x, y, temperature
 _CM_TEMPERATURE = 136 + 8
+
+# retouch v3: 300 form slots (formid, scale, algorithm, blur type, blur radius, fill mode,
+# fill color, fill brightness, distort mode), then the module settings
+_RETOUCH_SLOT = struct.Struct("<iiiifi3ffi")
+_RETOUCH_SETTINGS = struct.Struct("<4i3fifi3ffi")
+_RETOUCH_SLOTS = 300
+_HEAL = 2
+_DISTORT_FROM_RAW = 2
+
+# Mask type and state flags, and the blend parameter offset of the mask group id
+_MASK_CIRCLE = 1
+_MASK_GROUP = 4
+_MASK_CLONE = 8
+_STATE_SHOW_USE = 3
+_STATE_UNION = 8
+_BLEND_MASK_ID = 24
+_GROUP_ID = 1_900_000_000
+_FEATHER = 0.6
 
 # bilat v3: mode, highlights, shadows, detail (0.25 is 125%), midtone range
 _BILAT = struct.Struct("<i4f")
@@ -161,6 +181,69 @@ def local_contrast(detail: float) -> Step:
     """
     params = _BILAT.pack(_LOCAL_LAPLACIAN, 0.5, 0.5, detail, 0.5)
     return replace(library()["local_contrast"], params=params)
+
+
+def retouch(heals: Sequence[Heal], blend_template: Step) -> tuple[Step, list[MaskForm]]:
+    """Return a retouch step that heals each spot, and its mask shapes.
+
+    Parameters
+    ----------
+    heals : sequence of Heal
+        Planned heals, at most 300.
+    blend_template : Step
+        Any step whose default blend parameters can be reused; the mask group id
+        is written into a copy.
+
+    Returns
+    -------
+    tuple of (Step, list of MaskForm)
+        The retouch step and the circle shapes plus the group that holds them.
+        The step must be the last history item, where the shapes attach.
+
+    Raises
+    ------
+    ValueError
+        If there are more heals than retouch has slots.
+    """
+    if len(heals) > _RETOUCH_SLOTS:
+        raise ValueError(f"retouch holds at most {_RETOUCH_SLOTS} shapes, got {len(heals)}")
+    ids = [_GROUP_ID + 1 + i for i in range(len(heals))]
+    slots = b"".join(
+        _RETOUCH_SLOT.pack(i, 0, _HEAL, 0, 10.0, 0, 0.0, 0.0, 0.0, 0.0, _DISTORT_FROM_RAW)
+        for i in ids
+    )
+    slots += bytes(_RETOUCH_SLOT.size * (_RETOUCH_SLOTS - len(heals)))
+    settings = _RETOUCH_SETTINGS.pack(
+        _HEAL, 0, 0, 0, -3.0, 0.0, 3.0, 0, 10.0, 0, 0.0, 0.0, 0.0, 0.0, 2000
+    )
+    blend = bytearray(decode_params(blend_template.blendop_params))
+    struct.pack_into("<i", blend, _BLEND_MASK_ID, _GROUP_ID)
+    step = Step("retouch", True, 3, slots + settings, blend_template.blendop_version, blend.hex())
+
+    shapes = [
+        MaskForm(
+            formid=i,
+            kind=_MASK_CIRCLE | _MASK_CLONE,
+            name=f"dust #{n}",
+            points=struct.pack("<4f", h.x, h.y, h.radius, h.radius * _FEATHER),
+            count=1,
+            source=struct.pack("<2f", h.source_x, h.source_y),
+        )
+        for n, (i, h) in enumerate(zip(ids, heals, strict=True), start=1)
+    ]
+    members = b"".join(
+        struct.pack("<iiif", i, _GROUP_ID, _STATE_SHOW_USE | (_STATE_UNION if n else 0), 1.0)
+        for n, i in enumerate(ids)
+    )
+    group = MaskForm(
+        formid=_GROUP_ID,
+        kind=_MASK_GROUP | _MASK_CLONE,
+        name="grp retouch",
+        points=members,
+        count=len(ids),
+        source=struct.pack("<2f", 0.0, 0.0),
+    )
+    return step, [*shapes, group]
 
 
 def illuminant_temperature(step: Step) -> float:

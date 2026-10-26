@@ -58,6 +58,26 @@ from 4400 K to 5000 K neutralized the average but made the rock yellow-green.
 removes the shadow saturation boost. A value of 0.06 matched a frame shot a minute
 earlier at f/9.
 
+## Sensor dust
+
+Dust on the sensor's cover glass casts a shadow at a fixed sensor position:
+sharp and dark at f/22 (about 17% darker on the 2026 test shoot), large and
+faint at f/9 (about 2%). The `dust` command works in sensor coordinates
+(half-size decodes without rotation), divides each frame by a wide blur, and
+matches round soft templates at three sizes. A spot is mapped when it is
+confirmed in two scene groups, when its average match over the frames that are
+smooth there is high, or when a single frame shows a strong round spot on
+smooth background. Near-duplicate frames never confirm each other.
+
+Heals use darktable's retouch module: one circle per spot in raw coordinates,
+which darktable carries through lens correction itself. The heal source is the
+patch, in 16 directions at three distances, whose surrounding ring best matches
+the spot's ring pixel for pixel and whose interior is flat. A spot is skipped
+when its own ring varies by more than 5% (cloud edges, the horizon) or no
+source matches within 6%, since a transplanted cloud edge is worse than a faint
+spot. On the test shoot this healed 0-9 spots per f/22 frame with no visible
+artifacts, and left fainter spots inside cumulus clouds.
+
 ## Culling measures
 
 | Measure | Source | Use |
@@ -83,6 +103,9 @@ least 0.27 color distance. The margin is narrow, so check groups on the sheet.
 - `darktable-cli` with an in-memory library never touches the user's library.
 - Local contrast stores detail as the fraction over 100%: 0.25 is the 125% shown
   in the GUI.
+- Retouch stores 300 fixed form slots. Its circles live in `masks_history`
+  attached to the retouch history item, grouped by a form whose id is written
+  into the module's blend parameters at byte 24.
 - Sidecars written here carry `xmp:CreatorTool="raw-develop"`. darktable drops
   it when it rewrites a sidecar, which is how the engine knows a person edited it.
 

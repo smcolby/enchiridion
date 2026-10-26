@@ -29,6 +29,7 @@ HEADER = """\
 #   images.<name>.reasons   why it is a delete candidate
 #   images.<name>.warnings  worth a visual check
 #   images.<name>.ev        stops added to this image
+#   dust_min_f  heal mapped sensor dust on frames at this f-number or smaller apertures
 """
 
 
@@ -67,6 +68,8 @@ class Plan:
     ----------
     look : str
         Look given to newly seeded groups.
+    dust_min_f : float or None
+        Heal mapped dust on frames shot at this f-number or higher; None turns it off.
     groups : dict of str to GroupPlan
         Groups by id.
     images : dict of str to ImagePlan
@@ -74,6 +77,7 @@ class Plan:
     """
 
     look: str = "landscape"
+    dust_min_f: float | None = None
     groups: dict[str, GroupPlan] = field(default_factory=dict)
     images: dict[str, ImagePlan] = field(default_factory=dict)
 
@@ -158,6 +162,7 @@ def load(path: Path) -> Plan:
     doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     plan = Plan(
         look=doc.get("look", "landscape"),
+        dust_min_f=doc.get("dust_min_f"),
         groups={gid: GroupPlan(**g) for gid, g in (doc.get("groups") or {}).items()},
         images={stem: ImagePlan(**p) for stem, p in (doc.get("images") or {}).items()},
     )

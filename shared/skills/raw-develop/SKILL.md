@@ -3,8 +3,8 @@ name: raw-develop
 description: >
   Develop a shoot of camera RAW files into high-quality JPEGs with darktable:
   measure and group repeat shots, flag likely deletions, pick a provisional
-  best per group, review the photos visually, write darktable sidecars, and
-  render. Use when asked to edit, develop, process, cull, or export RAW photos
+  best per group, heal sensor dust, review the photos visually, write
+  darktable sidecars, and render. Use when asked to edit, develop, process, cull, or export RAW photos
   (ARW, NEF, CR3, DNG) from a trip or shoot folder.
 ---
 
@@ -59,17 +59,26 @@ to the RAW files (`_DSC4176.ARW.xmp`), JPEGs to `jpeg/`, and its decisions to
      its warning noted.
    - Never mark a frame for deletion only because a sibling is better. Delete
      candidates are photos with a defect, and alternates keep their default rating.
-3. **Preview.** `develop.py render <shoot> --preview`, then read every review
+3. **Dust.** When frames carry the f/16 warning, run
+   `develop.py dust <shoot>`. It maps spots that sit at the same sensor
+   position in frames from at least two scenes at f/11 or smaller, plans a
+   heal per frame where the spot shows on smooth sky, and sets `dust_min_f` in
+   `develop.yaml`. Read the dust sheets: each red circle is a planned heal on a
+   contrast-stretched view. Circles should sit on dark dots, not on clouds or
+   the horizon. Spots in clouds, water, and along edges are left alone on
+   purpose. Tell the user the dust is on the sensor and needs a sensor
+   cleaning, which a lens cleaning does not cover.
+4. **Preview.** `develop.py render <shoot> --preview`, then read every review
    sheet. Fix exposure with `ev` on the group or image in 0.3-stop steps, and
    change a group's look if it reads wrong. For frames warned as pushed, crop
    the shaded areas at full size. A blue-teal cast there takes
    `warm_shadows: 0.06` on the group. Re-running renders only the images that changed.
-4. **Render.** `develop.py render <shoot>` writes full-resolution JPEGs to
+5. **Render.** `develop.py render <shoot>` writes full-resolution JPEGs to
    `jpeg/` (about 4 s each).
-5. **Report.** Tell the user the group count, the picks, each delete candidate
+6. **Report.** Tell the user the group count, the picks, each delete candidate
    with its reason, each warning worth acting on (dust at f/16 and above, slow
-   shutters), and anything a global edit cannot fix: crops, horizon leveling,
-   dust spots, local adjustments. In darktable, delete candidates show as
+   shutters), the number of dust heals, and anything a global edit cannot fix:
+   crops, horizon leveling, local adjustments. In darktable, delete candidates show as
    rejected and picks as three stars, with `raw-develop|...` tags.
 
 ## Guardrails

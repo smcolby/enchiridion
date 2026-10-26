@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from .analysis import Measurement, probe_path
 from .cull import synced_exposures
 from .darktable import Darktable
+from .dust import Heal, heals_from_json
 from .looks import CALIBRATION, LOOKS, build_history
-from .modules import illuminant_temperature
+from .modules import illuminant_temperature, retouch
 from .plan import ImagePlan, Plan
 from .shoot import Shoot
 from .xmp import (
@@ -35,6 +36,10 @@ class MissingProbeError(Exception):
 
 class OutputConflictError(Exception):
     """A JPEG exists that this tool did not render."""
+
+
+class MissingDustMapError(Exception):
+    """Dust healing is on but the dust map is missing; ``dust`` must run first."""
 
 
 @dataclass(frozen=True)
@@ -79,9 +84,12 @@ def sidecars(
     ------
     MissingProbeError
         If an image has no cached probe render.
+    MissingDustMapError
+        If ``dust_min_f`` is set but no dust map exists.
     """
     texts: dict[str, str] = {}
     applied: dict[str, float] = {}
+    heals = _load_heals(shoot) if plan.dust_min_f is not None else {}
     for gid, group in plan.groups.items():
         members = [measurements[s] for s in group.images]
         histories = {m.stem: _probe_history(shoot, m) for m in members}
@@ -108,7 +116,15 @@ def sidecars(
                 tags.append("raw-develop|delete candidate")
             if is_pick:
                 tags.append("raw-develop|pick")
-            texts[m.stem] = render_sidecar(m.name, steps, rating, tags, m.order_version)
+            masks = []
+            spots = heals.get(m.stem, [])
+            if spots and plan.dust_min_f is not None and (m.f_number or 0) >= plan.dust_min_f:
+                heal_step, masks = retouch(spots, steps[-1])
+                steps.append(heal_step)
+                tags.append(f"raw-develop|dust healed|{len(spots)}")
+            texts[m.stem] = render_sidecar(
+                m.name, steps, rating, tags, m.order_version, masks=masks
+            )
     return texts, applied
 
 
@@ -199,6 +215,13 @@ def render_all(
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_text(json.dumps(state, indent=1))
     return [o for o, _ in results]
+
+
+def _load_heals(shoot: Shoot) -> dict[str, list[Heal]]:
+    path = shoot.cache / "dust.json"
+    if not path.exists():
+        raise MissingDustMapError("dust_min_f is set but there is no dust map; run dust first")
+    return heals_from_json(json.loads(path.read_text()))
 
 
 def _probe_history(shoot: Shoot, m: Measurement) -> list[Step]:

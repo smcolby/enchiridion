@@ -7,13 +7,14 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import analysis, plan, render, sheets
+from . import analysis, dust, plan, render, sheets
 from .darktable import Darktable, DarktableError, cli_version, find_cli
 from .shoot import Shoot
 from .xmp import SidecarConflictError
 
 MIN_DARKTABLE = (5, 0)
-MODULES = ("numpy", "rawpy", "PIL", "yaml")
+MODULES = ("numpy", "rawpy", "PIL", "scipy", "yaml")
+MIN_DUST_GROUPS = 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,6 +45,11 @@ def main(argv: list[str] | None = None) -> int:
         "--center", nargs=2, type=float, metavar=("X", "Y"), help="crop center as 0-1 fractions"
     )
 
+    p = sub.add_parser("dust", help="map sensor dust and plan heals for small-aperture frames")
+    p.add_argument("shoot", type=Path)
+    p.add_argument("--min-f", type=float, default=11.0, help="smallest f-number to heal")
+    p.add_argument("--jobs", type=int, default=3)
+
     p = sub.add_parser("render", help="write sidecars and render JPEGs")
     p.add_argument("shoot", type=Path)
     p.add_argument("--preview", action="store_true", help="review-size renders into the cache")
@@ -64,12 +70,15 @@ def main(argv: list[str] | None = None) -> int:
             return _analyze(shoot, args.jobs)
         if args.command == "sheet":
             return _sheet(shoot, args.focus, args.center)
+        if args.command == "dust":
+            return _dust(shoot, args.min_f, args.jobs)
         return _render(shoot, args.preview, args.only, args.force, args.jobs)
     except (
         DarktableError,
         FileNotFoundError,
         plan.PlanError,
         render.MissingProbeError,
+        render.MissingDustMapError,
         render.OutputConflictError,
         SidecarConflictError,
     ) as err:
@@ -157,6 +166,42 @@ def _summarize(current: plan.Plan, added: list[str]) -> None:
         print("warnings:")
         for stem, p in warned.items():
             print(f"  {stem}  {'; '.join(p.warnings)}")
+
+
+def _dust(shoot: Shoot, min_f: float, jobs: int) -> int:
+    current = plan.load(shoot.plan_path)
+    measurements = _load_measurements(shoot)
+    stems = [s for s, m in measurements.items() if (m.f_number or 0) >= min_f]
+    groups = [current.group_of(s)[0] for s in stems]
+    if len(set(groups)) < MIN_DUST_GROUPS:
+        print(f"dust mapping needs frames from at least two scenes at f/{min_f:g} or smaller")
+        return 1
+    print(f"mapping dust on {len(stems)} frames at f/{min_f:g} or smaller")
+
+    # Measure every frame, map spots fixed across scenes, then plan heals per frame
+    def maps(stem: str) -> dust.FrameMaps:
+        return dust.frame_maps(dust.decode_sensor(shoot.raw_dir / measurements[stem].name))
+
+    with ThreadPoolExecutor(jobs) as pool:
+        frames = list(pool.map(maps, stems))
+    group_index = {g: i for i, g in enumerate(sorted(set(groups)))}
+    scene = [group_index[g] for g in groups]
+    spots = dust.fixed_spots(frames, scene)
+    spots += dust.consensus_spots(frames, scene, spots)
+    heals = {
+        stem: dust.plan_heals(f, spots + dust.local_spots(f, spots))
+        for stem, f in zip(stems, frames, strict=True)
+    }
+    (shoot.cache / "dust.json").write_text(json.dumps(dust.to_json(heals, spots), indent=1))
+    current.dust_min_f = min_f
+    plan.dump(current, shoot.plan_path)
+
+    print(f"{len(spots)} spots mapped")
+    for stem in sorted(heals):
+        print(f"  {stem}  {len(heals[stem])} heals")
+    for page in sheets.dust_sheets(shoot, measurements, heals, shoot.sheet_dir):
+        print(f"dust sheet: {page}")
+    return 0
 
 
 def _expand(current: plan.Plan, names: list[str]) -> list[str]:
