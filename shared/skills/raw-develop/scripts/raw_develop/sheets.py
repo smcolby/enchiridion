@@ -12,8 +12,10 @@ from pathlib import Path
 import numpy as np
 import rawpy
 from PIL import Image, ImageDraw, ImageOps
+from scipy import ndimage
 
 from .analysis import Measurement, decode_half, focus_tiles
+from .dust import Heal, decode_sensor
 from .plan import ImagePlan, Plan
 from .shoot import Shoot
 
@@ -181,6 +183,69 @@ def focus_sheet(
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out, quality=90)
     return out
+
+
+def dust_sheets(
+    shoot: Shoot,
+    measurements: dict[str, Measurement],
+    heals: dict[str, list[Heal]],
+    out_dir: Path,
+    per_page: int = 2,
+) -> list[Path]:
+    """Draw planned heals over a contrast-stretched view of each frame.
+
+    Frames are shown in sensor orientation with local contrast exaggerated
+    twelvefold, so dust reads as dark dots; each planned heal is circled in red.
+
+    Parameters
+    ----------
+    shoot : Shoot
+        Shoot paths.
+    measurements : dict of str to Measurement
+        Measurements by file stem.
+    heals : dict of str to list of Heal
+        Planned heals by file stem.
+    out_dir : path-like
+        Folder for the pages.
+    per_page : int, optional
+        Frames per page. Defaults to 2.
+
+    Returns
+    -------
+    list of path
+        Page files in order.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for stale in out_dir.glob("dust-*.jpg"):
+        stale.unlink()
+    width = 1500
+    stems = sorted(heals)
+    paths = []
+    for page, start in enumerate(range(0, len(stems), per_page), start=1):
+        rows = []
+        for stem in stems[start : start + per_page]:
+            lum = decode_sensor(shoot.raw_dir / measurements[stem].name)
+            ratio = lum / ndimage.gaussian_filter(lum, 30)
+            view = np.clip((ratio - 1.0) * 12 + 0.5, 0, 1)
+            im = Image.fromarray((view * 255).astype(np.uint8)).convert("RGB")
+            draw = ImageDraw.Draw(im)
+            short = min(im.size)
+            for h in heals[stem]:
+                x, y, r = h.x * im.width, h.y * im.height, h.radius * short
+                draw.ellipse((x - r, y - r, x + r, y + r), outline=DELETE, width=3)
+            im = im.resize((width, round(width * im.height / im.width)))
+            label = f"{stem}  {len(heals[stem])} heals"
+            ImageDraw.Draw(im).text((8, 6), label, fill=(255, 255, 0), font_size=24)
+            rows.append(im)
+        sheet = Image.new("RGB", (width, sum(r.height + 6 for r in rows)))
+        y = 0
+        for row in rows:
+            sheet.paste(row, (0, y))
+            y += row.height + 6
+        path = out_dir / f"dust-{page}.jpg"
+        sheet.save(path, quality=90)
+        paths.append(path)
+    return paths
 
 
 def _group_block(

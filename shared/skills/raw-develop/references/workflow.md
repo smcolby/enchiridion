@@ -110,6 +110,29 @@ removes the shadow saturation boost. A value of 0.06 matched a frame shot a minu
 earlier at f/9: in the darkest quarter of the rock, green exceeded red by 0.056
 (on a 0-1 scale) without it, by 0.003 with it, and by 0.009 on the f/9 frame.
 
+## Sensor dust
+
+Dust on the sensor's cover glass casts a shadow at a fixed sensor position:
+sharp and dark at f/22 (about 17% darker on the 2026 test shoot), large and
+faint at f/9 (about 2%). The `dust` command works in sensor coordinates
+(half-size decodes without rotation), divides each frame by a wide blur, and
+matches round soft templates at three sizes. A spot is mapped when frames
+from two scene groups that are smooth at that position confirm it, when its average match over the frames that are
+smooth there is high, or when a single frame shows a strong round spot on
+smooth background. Near-duplicate frames never confirm each other, and a
+frame with rock or foliage at a position never confirms a spot there: on a
+red-rock shoot of 25 frames, texture confirmations had mapped 1,569 spots and
+planted heals along the skyline.
+
+Heals use darktable's retouch module: one circle per spot in raw coordinates,
+which darktable carries through lens correction itself. The heal source is the
+patch, in 16 directions at three distances, whose surrounding ring best matches
+the spot's ring pixel for pixel and whose interior is flat. A spot is skipped
+when its own ring varies by more than 5% (cloud edges, the horizon) or no
+source matches within 6%, since a transplanted cloud edge is worse than a faint
+spot. On the test shoot this healed 0-9 spots per f/22 frame with no visible
+artifacts, and left fainter spots inside cumulus clouds.
+
 ## Culling measures
 
 | Measure | Source | Use |
@@ -146,6 +169,9 @@ least 0.27 color distance. The margin is narrow, so check groups on the sheet.
   so an earlier edit never leaks into it.
 - Local contrast stores detail as the fraction over 100%: 0.25 is the 125% shown
   in the GUI.
+- Retouch stores 300 fixed form slots. Its circles live in `masks_history`
+  attached to the retouch history item, grouped by a form whose id is written
+  into the module's blend parameters at byte 24.
 - Sidecars written here carry `xmp:CreatorTool="raw-develop"`. darktable drops
   it when it rewrites a sidecar, which is how the engine knows a person edited it.
 
