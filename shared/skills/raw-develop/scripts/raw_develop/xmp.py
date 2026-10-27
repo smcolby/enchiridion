@@ -8,12 +8,14 @@ the whole sidecar when it saves an edit, which drops the marker.
 import base64
 import re
 import zlib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 MARKER = 'xmp:CreatorTool="raw-develop"'
 REJECTED = -1
 DEFAULT_IOP_ORDER_VERSION = 4
+MASK_VERSION = 6
 
 _ITEM = re.compile(r'<rdf:li\s+darktable:num="(\d+)"(.*?)/>', re.S)
 _ATTR = re.compile(r'darktable:(\w+)="([^"]*)"')
@@ -55,6 +57,34 @@ class Step:
     blendop_params: str
     multi_name: str = ""
     multi_priority: int = 0
+
+
+@dataclass(frozen=True)
+class MaskForm:
+    """One darktable mask shape, as stored in ``masks_history``.
+
+    Attributes
+    ----------
+    formid : int
+        Shape id, referenced by module parameters and mask groups.
+    kind : int
+        darktable mask type flags, such as circle plus clone.
+    name : str
+        Label shown in darktable's mask manager.
+    points : bytes
+        Packed point structs.
+    count : int
+        Number of point structs in ``points``.
+    source : bytes
+        Packed clone or heal source position (two floats).
+    """
+
+    formid: int
+    kind: int
+    name: str
+    points: bytes
+    count: int
+    source: bytes
 
 
 def decode_params(text: str) -> bytes:
@@ -139,6 +169,7 @@ def render_sidecar(
     rating: int,
     tags: list[str],
     order_version: int = DEFAULT_IOP_ORDER_VERSION,
+    masks: Sequence[MaskForm] = (),
     apply_defaults: bool = False,
 ) -> str:
     """Render a darktable sidecar whose history is exactly ``steps``.
@@ -155,6 +186,8 @@ def render_sidecar(
         Hierarchical tags using ``|`` separators, shown in darktable's tagging module.
     order_version : int, optional
         Pipeline order version; defaults to darktable 5's default.
+    masks : sequence of MaskForm, optional
+        Mask shapes, attached to the last history item. Defaults to none.
     apply_defaults : bool, optional
         Let darktable add its default modules on load, as for a RAW without a
         sidecar. Defaults to False.
@@ -173,6 +206,14 @@ def render_sidecar(
         f' darktable:blendop_params="{s.blendop_params}"/>'
         for i, s in enumerate(steps)
     )
+    mask_items = "".join(
+        f'\n     <rdf:li darktable:mask_num="{len(steps) - 1}" darktable:mask_id="{m.formid}"'
+        f' darktable:mask_type="{m.kind}" darktable:mask_name="{m.name}"'
+        f' darktable:mask_version="{MASK_VERSION}" darktable:mask_points="{m.points.hex()}"'
+        f' darktable:mask_nb="{m.count}" darktable:mask_src="{m.source.hex()}"/>'
+        for m in masks
+    )
+    masks_xml = f"<rdf:Seq>{mask_items}\n    </rdf:Seq>" if masks else "<rdf:Seq/>"
     flat = "".join(f"\n     <rdf:li>{t.split('|')[-1]}</rdf:li>" for t in tags)
     hierarchical = "".join(f"\n     <rdf:li>{t}</rdf:li>" for t in tags)
     return f"""<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
@@ -201,7 +242,7 @@ def render_sidecar(
     </rdf:Bag>
    </lr:hierarchicalSubject>
    <darktable:masks_history>
-    <rdf:Seq/>
+    {masks_xml}
    </darktable:masks_history>
    <darktable:history>
     <rdf:Seq>
