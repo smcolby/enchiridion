@@ -1,0 +1,103 @@
+---
+name: raw-develop
+description: >
+  Develop a shoot of camera RAW files into high-quality JPEGs with darktable:
+  measure and group repeat shots, flag likely deletions, pick a provisional
+  best per group, review the photos visually, write darktable sidecars, and
+  render. Use when asked to edit, develop, process, cull, or export RAW photos
+  (ARW, NEF, CR3, DNG) from a trip or shoot folder.
+---
+
+# RAW develop
+
+The engine does the measuring and rendering. You do the looking: grouping
+fixes, picks, delete candidates, looks, and exposure corrections all come from
+viewing the sheets it draws. Read `references/workflow.md` for why the edit
+stack is built the way it is and for the darktable behaviors the engine works
+around.
+
+## Setup
+
+Run the engine with the Python environment that has this repository's package
+installed, the same one that runs `python -m enchiridion`:
+
+```
+python <skill-dir>/scripts/develop.py doctor
+```
+
+`<skill-dir>` is the folder holding this file, reached through your harness's
+skills folder. It needs darktable 5.6 or later (`darktable-cli`) and the
+`raw-develop` extra (`python -m pip install -e ".[raw-develop]"`).
+
+A shoot is a folder holding `raw/`. The engine writes darktable sidecars next
+to the RAW files (`_DSC4176.ARW.xmp`), JPEGs to `jpeg/`, and its decisions to
+`develop.yaml` in the shoot folder. Probes, previews, and sheets live in
+`~/.cache/raw-develop/`.
+
+JPEG names carry the triage so a file browser shows it without darktable:
+`{group}_{letter}_{flags}_{frame}.jpg`. Groups are numbered in capture order,
+series members get letters in capture order, the pick adds `best`, and flags
+name defects. Examples: `08_A_best_DSC4188.jpg`, `12_DSC4194.jpg`,
+`24_C_blink_DSC4216.jpg`. The sidecars keep the same triage as darktable
+ratings and tags. When names change, unchanged JPEGs are renamed, not rendered.
+
+## The loop
+
+1. **Analyze.** `python <skill-dir>/scripts/develop.py analyze <shoot>`. It
+   measures every RAW (about 1.5 s each), groups repeat shots by capture time
+   and thumbnail similarity, flags delete candidates, picks the sharpest frame
+   per group, seeds `develop.yaml`, and prints the cull sheet paths. Re-running
+   it only adds new photos and keeps reviewed entries.
+2. **Review the cull sheets.** Read every page. The pick has a green border and
+   delete candidates a red one. Then edit `develop.yaml`:
+   - Set `look: people` on groups whose subject is a person, including people
+     posed in front of scenery. It mutes chroma so saturated clothing does not
+     turn neon, and leaves local contrast off for faces. Leave scenery with
+     people only as small figures, animals, and objects on `landscape`.
+   - Split or merge groups where the automatic grouping is wrong. Split a series
+     into sub-groups when frames differ in a way a person would choose between,
+     such as glasses on and off.
+   - For every group of people, draw eye crops and check them:
+     `develop.py sheet <shoot> --focus <group> --center X Y`, with X and Y the
+     eyes' position as fractions of the frame read off the cull sheet (about
+     `0.5 0.36` for a centered headshot). Mark blinks and missed focus as
+     `delete: true` with a reason and a flag, and move `pick` to the best
+     open-eyed, sharp frame.
+   - Flags are short lowercase tags that land in the JPEG name. Analyze sets
+     `blurry` and `blown`. Add `blink`, `motion`, `missed-focus`, `dark`, or
+     another plain word for what the crop shows.
+   - For each warning, look before deciding. A slow-shutter warning becomes a
+     delete candidate only if the crop shows blur. A unique moment stays with
+     its warning noted. A "check focus" warning marks a lone frame among the
+     shoot's least sharp: draw `sheet <shoot> --focus <stem>` on its subject
+     and mark it `delete: true` with the `blurry` flag only if the subject
+     itself is soft. Smooth subjects and f/16 and smaller score low while sharp.
+   - Never mark a frame for deletion only because a sibling is better. Delete
+     candidates are photos with a defect, and alternates keep their default rating.
+3. **Preview.** `develop.py render <shoot> --preview`, then read every review
+   sheet. Fix exposure with `ev` on the group or image in 0.3-stop steps, and
+   change a group's look if it reads wrong. For frames warned as pushed, crop
+   the shaded areas at full size. A blue-teal cast there takes
+   `warm_shadows: 0.06` on the group. Where distant terrain looks veiled and
+   blue-grey, or a whole frame sits under a flat grey cast on an overcast day,
+   set `haze: 0.2` on the group. Leave clear-air frames alone: haze removal
+   darkens and saturates every frame it touches by about the same amount, so
+   it cannot be applied everywhere. Re-running renders only the images that changed.
+4. **Render.** `develop.py render <shoot>` writes full-resolution JPEGs to
+   `jpeg/` under their triage names (about 4 s each).
+5. **Report.** Tell the user the group count, the picks, each delete candidate
+   with its reason, each warning worth acting on (dust at f/16 and above, slow
+   shutters), and anything a global edit cannot fix: crops, horizon leveling,
+   local adjustments. Point the user at the names in
+   `jpeg/`: `best` marks picks and flags mark likely deletions. In darktable,
+   delete candidates show as rejected and picks as three stars, with
+   `raw-develop|...` tags.
+
+## Guardrails
+
+- Never delete a photo. Delete candidates are a suggestion for the user.
+- The engine refuses to replace a sidecar edited in darktable or a JPEG it did
+  not render. Pass `--force` only after the user agrees to lose that work.
+- If a render shows a color cast that its group siblings do not, compare its
+  sidecar with theirs before changing any look. The white balance notes in
+  `references/workflow.md` describe the known cause.
