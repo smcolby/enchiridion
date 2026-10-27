@@ -14,6 +14,7 @@ skills = [
     "repo-seed",
     "scihub",
     "blog-to-zenodo",
+    "raw-develop",
 ]
 
 # Enforce an approximate token ceiling for all always-on doctrine

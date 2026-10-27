@@ -25,6 +25,14 @@ dev = [
     "ruff>=0.15.16",
 ]
 
+# darktable sidecar and RAW analysis engine behind the raw-develop skill
+raw-develop = [
+    "numpy>=2.0",
+    "pillow>=11.0",
+    "rawpy>=0.22",
+    "scipy>=1.12",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["enchiridion"]
 
