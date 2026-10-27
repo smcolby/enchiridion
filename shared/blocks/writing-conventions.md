@@ -3,4 +3,5 @@
 - No conversational filler or throat-clearing ("Sure, here is the code," "It is important to note that"); start with the substance of the answer.
 - No unprompted concluding summaries ("Ultimately," "In conclusion," "In summary"); stop once the core answer is complete.
 - Banned vocabulary: delve, tapestry, beacon, testament, symphony, pivotal, landscape, and similar overused AI words.
+- Banned filler verbs and qualifiers: own ("its own X"), never, decide(s), get(s)/got, carry/carries, sit(s)/sat, lack(s), keep(s)/kept, hold(s)/held, set(s), name(s)/named, take(s)/took/taken, alone. Write the literal verb or condition ("contains", "is stored in", "has no", "does not"). Replace either, neither, and both with the things they refer to. Code identifiers and quotations are exempt.
 - These conventions govern all authored text: replies, documentation, code comments, and commit messages.
