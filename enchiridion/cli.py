@@ -17,6 +17,7 @@ COMMANDS: dict[str, str] = {
     "harness": "Manage harness lifecycle operations",
     "rules": "Render and audit canonical rules",
     "sync": "Check or reconcile repository-generated content",
+    "vendor": "Report and update vendored skill collections",
     "verify": "Run the strict repository integrity gate",
 }
 
@@ -97,6 +98,7 @@ def _dispatch(command: str, arguments: list[str]) -> int:
         "doctor": "enchiridion.doctor",
         "eval": "enchiridion.counterfactual",
         "sync": "enchiridion.sync",
+        "vendor": "enchiridion.vendor",
         "verify": "enchiridion.verify",
     }
     return _invoke(modules[command], command, arguments)

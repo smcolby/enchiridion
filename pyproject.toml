@@ -40,6 +40,9 @@ packages = ["enchiridion"]
 target-version = "py311"
 line-length = 100
 
+# Leave pinned upstream code to its maintainers
+extend-exclude = ["vendor"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "PTH", "PT", "S", "D"]
 

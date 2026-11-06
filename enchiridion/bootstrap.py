@@ -2,6 +2,7 @@
 """Install or repair live wiring declared by the harness registry."""
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
@@ -50,25 +51,39 @@ def wire_harness(wiring: HarnessWiring) -> None:
         generate(source, target)
 
 
-def skill_source(skill: str) -> Path | None:
-    """Resolve a skill name to its canonical directory."""
-    shared = REPO / "shared/skills" / skill
-    if shared.is_dir():
-        return shared
-    return None
+def ensure_vendors() -> None:
+    """Initialize vendored submodules that have no checkout yet."""
+    for vendor, config in registry.vendors().items():
+        path = REPO / config["path"]
+        if path.is_dir() and any(path.iterdir()):
+            continue
+        print(f"  init vendor '{vendor}' at {config['path']}")
+        subprocess.run(
+            ["git", "submodule", "update", "--init", "--", config["path"]],
+            cwd=REPO,
+            check=True,
+        )
 
 
-def wire_skill(skill: str) -> None:
-    """Symlink a shared skill into every installed harness's skill directory."""
-    src = skill_source(skill)
-    if src is None:
-        print(f"  WARN skill '{skill}' not found in shared/skills/. Skipping")
+def wire_skill(skill: str, sources: dict[str, Path]) -> None:
+    """Symlink one shared or vendored skill into every installed harness's skill directory."""
+    src = sources.get(skill)
+    if src is None or not src.is_dir():
+        print(f"  WARN skill '{skill}' has no source directory. Skipping")
         return
     for wiring in WIRING.values():
         if wiring.skill_dir is None or not wiring.is_installed:
             continue
         link(src, wiring.skill_dir / skill)
     print(f"  skill '{skill}' wired")
+
+
+def _skill_sources() -> dict[str, Path]:
+    """Resolve skill sources or exit with the collision message."""
+    try:
+        return registry.skill_sources()
+    except ValueError as error:
+        sys.exit(f"Cannot wire skills: {error}")
 
 
 def wire_only(target: str) -> None:
@@ -90,11 +105,14 @@ def main() -> None:
     """Wire all harnesses and registered skills."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", metavar="PATH", help="re-wire a single live file")
-    parser.add_argument("--skill", metavar="NAME", help="wire one skill into all harnesses")
+    parser.add_argument(
+        "--skill", metavar="NAME", help="wire one shared or vendored skill into all harnesses"
+    )
     args = parser.parse_args()
 
     if args.skill:
-        wire_skill(args.skill)
+        ensure_vendors()
+        wire_skill(args.skill, _skill_sources())
         return
     if args.only:
         wire_only(args.only)
@@ -107,8 +125,10 @@ def main() -> None:
         wire_harness(wiring)
         print()
 
-    for skill in registry.skills():
-        wire_skill(skill)
+    ensure_vendors()
+    sources = _skill_sources()
+    for skill in sources:
+        wire_skill(skill, sources)
     print()
 
     print("=== Manual steps required ===")

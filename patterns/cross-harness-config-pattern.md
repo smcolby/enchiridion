@@ -89,6 +89,8 @@ Requested and invoked rules stay in the router skill by default. A path-only nat
 
 Skills use a common directory format across supported harnesses. The registry lists shared skill names, and `bootstrap` links each directory into every installed harness that declares a skill directory. Existing skill edits are live through the symlink. A new skill requires one registry entry and one bootstrap operation.
 
+Vendored skill collections are upstream repositories pinned as git submodules under `vendor/`. A `[vendors.<name>]` registry table gives the submodule path, a glob for skill directories, and an exclude list. `bootstrap` links each vendored skill under its frontmatter name, because upstream directory names may differ from the name a harness expects. The catalog copies no upstream files, and the submodule commit is the only pin. `vendor update` moves the checkout to a newer release and prints the upstream log and diff, and committing the pointer bump publishes it. A vendored name that matches a shared skill fails `verify`.
+
 Project-specific skills remain with the project they describe. The catalog should not copy or globally wire domain context that only makes sense inside another repository.
 
 ## Harness registry
@@ -122,6 +124,7 @@ Machine-specific generated files may contain `__REPO__` and `__HOME__` placehold
 | `python -m enchiridion bootstrap` | Install or repair live wiring | Live harness paths |
 | `python -m enchiridion doctor` | Diagnose repository and live state | Nothing |
 | `python -m enchiridion harness remove <name>` | Unwire and archive one harness | Live paths and harness directory |
+| `python -m enchiridion vendor update <name>` | Move one vendored submodule to a newer release | Submodule checkout |
 
 These commands share registry, repository-plan, live-plan, and template-rendering calculations. They retain separate command behavior because checking tracked drift, mutating tracked files, mutating a machine, and reporting health have different safety boundaries.
 
@@ -148,6 +151,7 @@ Guidance for using an external tool may still belong in the catalog. Keep that g
 | Rule | `shared/rules/<axis>/<name>.md` | `sync --rules --apply` |
 | Existing skill | `shared/skills/<name>/SKILL.md` | None |
 | New skill | Skill plus registry entry | `bootstrap --skill <name>` |
+| Vendored skill release | Submodule pointer | `vendor update <name>`, then `bootstrap` |
 | Model content | Shared model source | None when symlinked |
 | New wiring | Registry and harness source | `bootstrap` |
 

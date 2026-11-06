@@ -85,6 +85,7 @@ def test_cli_supports_version_after_global_repo_option(
         (["rules", "audit", "--help"], "usage: enchiridion rules audit"),
         (["harness", "remove", "--help"], "usage: enchiridion harness remove"),
         (["doctor", "--help"], "usage: enchiridion doctor"),
+        (["vendor", "--help"], "usage: enchiridion vendor"),
     ],
 )
 def test_nested_help_uses_public_command_namespace(
