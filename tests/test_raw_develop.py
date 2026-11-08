@@ -521,6 +521,78 @@ def test_warns_on_slow_handheld_shutter(exposure_time: float, warned: bool) -> N
     assert any("slow handheld" in w for w in warnings) is warned
 
 
+def test_shake_floor_is_the_shoots_tenth_percentile() -> None:
+    shoot = [_measurement(f"s{i}", sharpness=float(i)) for i in range(1, 21)]
+
+    # 1 + 0.1 * (20 - 1) by linear interpolation
+    assert cull.shake_floor(shoot) == pytest.approx(2.9)
+
+
+@pytest.mark.parametrize(
+    ("exposure_time", "sharpness", "deleted"),
+    [(1 / 6, 2.0, True), (1 / 6, 50.0, False), (1 / 30, 2.0, False)],
+    ids=["slow-soft", "slow-sharp", "fast-soft"],
+)
+def test_flags_a_slow_handheld_frame_among_the_least_sharp_as_shaken(
+    exposure_time: float, sharpness: float, deleted: bool
+) -> None:
+    m = _measurement("a", exposure_time=exposure_time, sharpness=sharpness)
+
+    verdict = cull.judge(m, [m], shake=2.9)
+
+    assert verdict.delete is deleted
+    assert ("blurry" in verdict.flags) is deleted
+
+
+def test_shaken_frame_reports_the_reason_instead_of_the_slow_warning() -> None:
+    m = _measurement("a", exposure_time=1 / 6, sharpness=2.0)
+
+    verdict = cull.judge(m, [m], shake=2.9)
+
+    assert verdict.reasons == ["soft at a slow handheld shutter (1/6 s)"]
+    assert not any("slow handheld" in w for w in verdict.warnings)
+
+
+def test_shaken_frame_soft_against_siblings_is_flagged_blurry_once() -> None:
+    m = _measurement("a", exposure_time=1 / 6, sharpness=2.0)
+    group = [m, _measurement("b", sharpness=100.0)]
+
+    verdict = cull.judge(m, group, shake=2.9)
+
+    assert verdict.flags == ["blurry"]
+    assert len(verdict.reasons) == 2
+
+
+def test_motion_checks_list_slow_frames_of_people_that_are_not_delete_candidates() -> None:
+    measurements = {
+        "slow": _measurement("slow", exposure_time=1 / 60),
+        "fast": _measurement("fast", exposure_time=1 / 250),
+        "flagged": _measurement("flagged", exposure_time=1 / 60),
+        "scenery": _measurement("scenery", exposure_time=1 / 60),
+    }
+    reviewed = plan.Plan(
+        groups={
+            "g01": plan.GroupPlan(images=["slow", "fast", "flagged"], pick="slow", look="people"),
+            "g02": plan.GroupPlan(images=["scenery"], pick="scenery", look="landscape"),
+        },
+        images={"flagged": plan.ImagePlan(delete=True)},
+    )
+
+    assert plan.motion_checks(reviewed, measurements) == ["slow"]
+
+
+def test_update_flags_a_shaken_frame_against_the_whole_shoot() -> None:
+    shoot = [
+        _measurement(f"s{i:02d}", captured=_at(1000 * i), sharpness=10.0 + i) for i in range(20)
+    ]
+    shoot.append(_measurement("shaken", captured=_at(30000), exposure_time=1 / 6, sharpness=9.0))
+
+    updated, _ = plan.update(plan.Plan(), shoot)
+
+    assert updated.images["shaken"].flags == ["blurry"]
+    assert not updated.images["s19"].delete
+
+
 @pytest.mark.parametrize(("bias", "warned"), [(-2.0, True), (-1.0, False)], ids=["+3", "+2"])
 def test_warns_when_a_frame_needs_a_large_push(bias: float, warned: bool) -> None:
     m = _measurement("a", exposure_bias=bias)

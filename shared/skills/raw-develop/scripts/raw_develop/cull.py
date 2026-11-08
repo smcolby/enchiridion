@@ -19,6 +19,8 @@ GROUP_MAX_COLOR_DISTANCE = 0.25
 SOFT_RATIO = 0.5
 FOCUS_CHECK_PERCENTILE = 5
 FOCUS_CHECK_MIN_FRAMES = 20
+SHAKE_PERCENTILE = 10
+MOTION_SHUTTER_S = 1 / 125
 CLIPPED_LIMIT = 0.05
 PUSHED_EV = 3.0
 STABILIZATION_STOPS = 2.0
@@ -131,12 +133,51 @@ def focus_floor(measurements: Sequence[Measurement]) -> float | None:
     float or None
         The shoot's 5th percentile sharpness, or None for shoots under 20 frames.
     """
-    if len(measurements) < FOCUS_CHECK_MIN_FRAMES:
-        return None
-    return float(np.percentile([m.sharpness for m in measurements], FOCUS_CHECK_PERCENTILE))
+    return _sharpness_percentile(measurements, FOCUS_CHECK_PERCENTILE)
 
 
-def judge(m: Measurement, group: Sequence[Measurement], floor: float | None = None) -> Verdict:
+def shake_floor(measurements: Sequence[Measurement]) -> float | None:
+    """Return the sharpness at or below which a slow handheld frame counts as shaken.
+
+    A slow shutter alone does not blur a stabilized frame, and low sharpness alone
+    can be smooth subject matter. A frame with both is soft from camera shake.
+
+    Parameters
+    ----------
+    measurements : sequence of Measurement
+        Every image in the shoot.
+
+    Returns
+    -------
+    float or None
+        The shoot's 10th percentile sharpness, or None for shoots under 20 frames.
+    """
+    return _sharpness_percentile(measurements, SHAKE_PERCENTILE)
+
+
+def may_show_motion(m: Measurement) -> bool:
+    """Return whether a shutter is too slow to freeze a moving person.
+
+    Parameters
+    ----------
+    m : Measurement
+        Image to check.
+
+    Returns
+    -------
+    bool
+        True when the exposure is longer than 1/125 s, the usual floor for
+        portraits of slow-moving people.
+    """
+    return bool(m.exposure_time and m.exposure_time > MOTION_SHUTTER_S)
+
+
+def judge(
+    m: Measurement,
+    group: Sequence[Measurement],
+    floor: float | None = None,
+    shake: float | None = None,
+) -> Verdict:
     """Flag one image against fixed limits and against the rest of its group.
 
     Parameters
@@ -148,6 +189,9 @@ def judge(m: Measurement, group: Sequence[Measurement], floor: float | None = No
     floor : float, optional
         Shoot sharpness from :func:`focus_floor`; a lone frame at or below it
         gets a focus warning.
+    shake : float, optional
+        Shoot sharpness from :func:`shake_floor`; a slow handheld frame at or
+        below it is a delete candidate.
 
     Returns
     -------
@@ -160,6 +204,15 @@ def judge(m: Measurement, group: Sequence[Measurement], floor: float | None = No
     if others and m.sharpness < SOFT_RATIO * statistics.median(others):
         reasons.append("soft compared with similar shots")
         flags.append("blurry")
+
+    # Treat a slow handheld frame among the shoot's least sharp as shaken
+    is_slow = _slow_shutter(m)
+    shutter = f"1/{1 / (m.exposure_time or 1):.0f} s"
+    is_shaken = is_slow and shake is not None and m.sharpness <= shake
+    if is_shaken:
+        reasons.append(f"soft at a slow handheld shutter ({shutter})")
+        if "blurry" not in flags:
+            flags.append("blurry")
     if m.clipped > CLIPPED_LIMIT:
         reasons.append(f"blown highlights ({m.clipped:.0%} of the sensor clipped)")
         flags.append("blown")
@@ -169,8 +222,8 @@ def judge(m: Measurement, group: Sequence[Measurement], floor: float | None = No
         warnings.append("among the least sharp in the shoot with no similar shot, check focus")
     if m.needed_ev >= PUSHED_EV:
         warnings.append(f"pushed +{m.needed_ev:.1f} EV, check shade for blue")
-    if _slow_shutter(m):
-        warnings.append(f"slow handheld shutter (1/{1 / (m.exposure_time or 1):.0f} s)")
+    if is_slow and not is_shaken:
+        warnings.append(f"slow handheld shutter ({shutter})")
     if m.f_number and m.f_number >= 16:
         warnings.append(f"f/{m.f_number:g}: diffraction, check sky for dust")
     return Verdict(delete=bool(reasons), reasons=reasons, flags=flags, warnings=warnings)
@@ -234,6 +287,13 @@ def _same_scene(a: Measurement, b: Measurement) -> bool:
         and thumb_distance(a, b) <= GROUP_MAX_DISTANCE
         and color_distance(a, b) <= GROUP_MAX_COLOR_DISTANCE
     )
+
+
+def _sharpness_percentile(measurements: Sequence[Measurement], percentile: float) -> float | None:
+    # Percentiles of small shoots are too coarse to compare frames against
+    if len(measurements) < FOCUS_CHECK_MIN_FRAMES:
+        return None
+    return float(np.percentile([m.sharpness for m in measurements], percentile))
 
 
 def _slow_shutter(m: Measurement) -> bool:

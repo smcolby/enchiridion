@@ -1,4 +1,4 @@
-"""Draw contact sheets for culling, render review, and focus checks.
+"""Draw contact sheets for culling, render review, focus, and motion checks.
 
 Sheets are paged so each page stays legible when viewed whole: one row per
 group (wrapping long groups), with the provisional pick outlined in green and
@@ -16,7 +16,7 @@ from scipy import ndimage
 
 from .analysis import Measurement, decode_half, focus_tiles
 from .dust import Heal, decode_sensor
-from .plan import ImagePlan, Plan
+from .plan import ImagePlan, Plan, motion_checks
 from .shoot import Shoot
 
 TILE = 330
@@ -125,6 +125,62 @@ def group_sheets(
             y += block.height
         path = out_dir / f"{prefix}-{i}.jpg"
         sheet.save(path, quality=88)
+        paths.append(path)
+    return paths
+
+
+def motion_sheets(
+    plan: Plan, measurements: dict[str, Measurement], load: Loader, out_dir: Path
+) -> list[Path]:
+    """Draw people frames shot too slowly to freeze motion, two whole frames per page.
+
+    Frames are drawn at the embedded preview's size (about 1600 pixels on the
+    long edge), where a smeared hand shows beside a sharp face.
+
+    Parameters
+    ----------
+    plan : Plan
+        Reviewed groups and looks.
+    measurements : dict of str to Measurement
+        Measurements by file stem.
+    load : callable
+        Maps a stem to an image.
+    out_dir : path-like
+        Folder for the pages.
+
+    Returns
+    -------
+    list of path
+        Page files in order; empty when no frame needs the check.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for stale in out_dir.glob("motion-*.jpg"):
+        stale.unlink()
+    stems = motion_checks(plan, measurements)
+    paths = []
+    for i in range(0, len(stems), 2):
+        frames = []
+        for stem in stems[i : i + 2]:
+            im = load(stem).convert("RGB")
+            exposure = measurements[stem].exposure_time or 1
+            draw = ImageDraw.Draw(im)
+            draw.rectangle((0, 0, 330, 36), fill="black")
+            draw.text((8, 6), f"{stem}  1/{1 / exposure:.0f} s", fill="yellow", font_size=24)
+            frames.append(im)
+
+        # Stack landscape frames and place portrait frames side by side
+        is_stacked = all(f.width > f.height for f in frames)
+        if is_stacked:
+            size = (max(f.width for f in frames), sum(f.height for f in frames))
+        else:
+            size = (sum(f.width for f in frames), max(f.height for f in frames))
+        page = Image.new("RGB", size, "black")
+        offset = 0
+        for f in frames:
+            page.paste(f, (0, offset) if is_stacked else (offset, 0))
+            offset += f.height if is_stacked else f.width
+        path = out_dir / f"motion-{i // 2 + 1}.jpg"
+        page.save(path, quality=90)
         paths.append(path)
     return paths
 

@@ -165,6 +165,8 @@ artifacts, and left fainter spots inside cumulus clouds.
 | clipped | photosites at 97% of the sensor white level | over 5% flags "blown highlights" |
 | needed EV | exposure before clamping to -1..+3.5 | +3 or more warns that shade may turn blue |
 | slow shutter | shutter longer than 4 / full-frame focal length | warns, assuming 2 stops of stabilization |
+| shake | slow shutter and sharpness in the shoot's bottom 10% (shoots of 20 or more) | flags "blurry" |
+| motion check | people groups shot slower than 1/125 s | listed on the motion sheet for a look at hands and faces |
 | aperture | f/16 and smaller | warns about diffraction softening and visible sensor dust |
 | grouping | capture gap under 180 s, thumbnail distance under 0.3, color distance under 0.25 | chains consecutive frames |
 
@@ -177,6 +179,25 @@ missed-focus frame along with six sharp f/22 and sky-heavy frames, and two
 reference-free measures (fine-to-coarse detail ratios) did no better. The grouping thresholds were set on 50 frames where repeat shots measured
 at most 0.27 thumbnail distance and 0.22 color distance and different scenes at
 least 0.27 color distance. The margin is narrow, so check groups on the sheet.
+
+A slow shutter does not by itself mean blur. A stabilized 1/20 s frame at
+105 mm scored in its shoot's top 15% for sharpness. Combined with low
+sharpness, a slow shutter does mean shake. Across five shoots (281 frames),
+slow frames in the shoot's bottom 10% were three 1/4 s frames of a toddler that
+were soft throughout, one 1/15 s frame at 138 mm that was soft at 100%, and one
+1/6 s portrait that read as sharp. A 20% cutoff added a 1/2 s frame the photographer
+kept and a 1/30 s landscape that read as sharp. The cutoff rests on four confirmed blurry frames.
+
+Subject motion is not measured. On the same shoot, four frames had hands smeared
+by movement at 1/25 to 1/60 s while faces stayed sharp. Whole-frame sharpness
+ranked one of them above 21 sharp frames. Edge width by edge orientation (the
+idea behind Liu, Li, and Jia's partial blur classification, CVPR 2008) read
+sharp striped and knit clothing as motion. Tile sharpness against near-duplicate
+frames, raw or normalized for brightness, followed framing shifts and subject
+movement between frames instead of blur. Photography guides give 1/125 s as
+the floor for slow-moving portrait subjects and 1/250 s for children, so the
+engine lists people frames slower than 1/125 s for a visual check instead. At
+the embedded preview's 1616 pixels, all four smeared hands were visible.
 
 ## darktable behaviors the engine works around
 
