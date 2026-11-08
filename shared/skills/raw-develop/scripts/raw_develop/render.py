@@ -120,6 +120,7 @@ def sidecars(
                 calibration,
                 group.warm_shadows,
                 group.haze,
+                group.sky,
             )
             is_pick = m.stem == group.pick
             if image.delete:

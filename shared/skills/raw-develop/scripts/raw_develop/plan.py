@@ -26,6 +26,7 @@ HEADER = """\
 #   groups.<id>.ev      stops added to every image in the group
 #   groups.<id>.warm_shadows  shadow warming (0.06 typical) for blue shade in pushed frames
 #   groups.<id>.haze    haze removal strength (0.2 typical) for veiled distance or flat overcast
+#   groups.<id>.sky     stops (-2.0 typical) on the brightest tones, for bright sky behind people
 #   groups.<id>.note    free text from the review
 #   images.<name>.delete    delete candidate (rejected in darktable, still exported)
 #   images.<name>.reasons   why it is a delete candidate
@@ -54,6 +55,7 @@ class GroupPlan:
     ev: float = 0.0
     warm_shadows: float = 0.0
     haze: float = 0.0
+    sky: float = 0.0
     note: str = ""
 
 
@@ -206,6 +208,10 @@ def _validate(plan: Plan) -> None:
             raise PlanError(f"group {gid}: unknown look {group.look!r}, use one of {sorted(LOOKS)}")
         if group.pick not in group.images:
             raise PlanError(f"group {gid}: pick {group.pick} is not one of its images")
+        if group.sky > 0:
+            raise PlanError(
+                f"group {gid}: sky darkens, so it must be 0 or negative, got {group.sky}"
+            )
         for stem in group.images:
             if stem in seen:
                 raise PlanError(f"{stem} is in both {seen[stem]} and {gid}")

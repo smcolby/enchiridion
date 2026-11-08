@@ -23,7 +23,9 @@ DATA = Path(__file__).parent / "data/modules.json"
 _EXPOSURE = struct.Struct("<iffffii")
 EXPOSURE_VERSION = 7
 
-# toneequal v2 float offsets: smoothing diameter, mask exposure compensation
+# toneequal v2 float offsets: whites and speculars bands (-1 and 0 EV), smoothing
+# diameter, mask exposure compensation
+_TE_TOP_BANDS = 7 * 4
 _TE_DIAMETER = 9 * 4
 _TE_EXPOSURE_BOOST = 14 * 4
 
@@ -210,7 +212,7 @@ def tone_equalizer_diameter() -> float:
     return struct.unpack_from("<f", library()["tone_equalizer"].params, _TE_DIAMETER)[0]
 
 
-def tone_equalizer(dark: float, bright: float) -> Step:
+def tone_equalizer(dark: float, bright: float, sky: float = 0.0) -> Step:
     """Return the tone equalizer step with its mask centered on one image.
 
     The preset's bands sit between -8 and 0 EV of mask luminance. darktable's
@@ -224,6 +226,10 @@ def tone_equalizer(dark: float, bright: float) -> Step:
         10th percentile of the image's mask luminance at its rendered exposure, in stops.
     bright : float
         90th percentile of the same, in stops.
+    sky : float, optional
+        Gain in stops for the whites and speculars bands (-1 and 0 EV), in place
+        of the preset's -0.42 and -0.25. Defaults to 0, which leaves the preset's
+        bands.
 
     Returns
     -------
@@ -240,6 +246,10 @@ def tone_equalizer(dark: float, bright: float) -> Step:
     step = library()["tone_equalizer"]
     raw = bytearray(step.params)
     struct.pack_into("<f", raw, _TE_EXPOSURE_BOOST, boost)
+
+    # Darken only the brightest tones, such as sky behind a backlit subject
+    if sky:
+        struct.pack_into("<2f", raw, _TE_TOP_BANDS, sky, sky)
     return replace(step, params=bytes(raw))
 
 

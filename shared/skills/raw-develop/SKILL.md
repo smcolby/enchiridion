@@ -97,7 +97,11 @@ ratings and tags. When names change, unchanged JPEGs are renamed, not rendered.
    blue-grey, or a whole frame sits under a flat grey cast on an overcast day,
    set `haze: 0.2` on the group. Leave clear-air frames alone: haze removal
    darkens and saturates every frame it touches by about the same amount, so
-   it cannot be applied everywhere. Re-running renders only the images that changed.
+   it cannot be applied everywhere. Where bright sky behind people renders flat
+   white, add `sky: -2.0` to the group. It darkens only the brightest tones, so
+   faces stay as they were (within 0.3 L* in testing), and it brings back cloud
+   and horizon detail the sensor recorded without restoring clipped color.
+   Re-running renders only the images that changed.
 5. **Render.** `develop.py render <shoot>` writes full-resolution JPEGs to
    `jpeg/` under their triage names (about 4 s each).
 6. **Report.** Tell the user the group count, the picks, each delete candidate
