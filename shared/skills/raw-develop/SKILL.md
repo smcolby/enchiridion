@@ -63,12 +63,21 @@ ratings and tags. When names change, unchanged JPEGs are renamed, not rendered.
      `0.5 0.36` for a centered headshot). Mark blinks and missed focus as
      `delete: true` with a reason and a flag, and move `pick` to the best
      open-eyed, sharp frame.
+   - Once the looks are right, run `develop.py sheet <shoot> --motion` and read
+     every page. It shows whole frames of people shot slower than 1/125 s, two
+     to a page. Check every hand and face, not only the eyes: a moving hand
+     smears while the face stays sharp, and no sharpness measure catches that.
+     Crop anything doubtful with `sheet <shoot> --focus <stem> --center X Y`, and
+     mark a smeared subject `delete: true` with the `motion` flag.
    - Flags are short lowercase tags that land in the JPEG name. Analyze sets
      `blurry` and `blown`. Add `blink`, `motion`, `missed-focus`, `dark`, or
      another plain word for what the crop shows. `dust` is added automatically
      where visible dust remains unhealed.
-   - For each warning, look before deciding. A slow-shutter warning becomes a
-     delete candidate only if the crop shows blur. A unique moment stays with
+   - Before clearing a `blurry` flag, crop every part of the subject that
+     moves, not only the eyes.
+   - For each warning, look before deciding. Analyze already flags slow
+     handheld frames among the shoot's softest 10% as `blurry`. A remaining
+     slow-shutter warning becomes a delete candidate only if the crop shows blur. A unique moment stays with
      its warning noted. A "check focus" warning marks a lone frame among the
      shoot's least sharp: draw `sheet <shoot> --focus <stem>` on its subject
      and mark it `delete: true` with the `blurry` flag only if the subject

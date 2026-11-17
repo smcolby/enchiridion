@@ -38,9 +38,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("shoot", type=Path)
     p.add_argument("--jobs", type=int, default=2)
 
-    p = sub.add_parser("sheet", help="redraw cull sheets, or focus crops with --focus")
+    p = sub.add_parser(
+        "sheet", help="redraw cull sheets, focus crops with --focus, or motion checks with --motion"
+    )
     p.add_argument("shoot", type=Path)
     p.add_argument("--focus", nargs="+", metavar="STEM_OR_GROUP")
+    p.add_argument(
+        "--motion",
+        action="store_true",
+        help="whole people frames shot slower than 1/125 s, to check hands and faces",
+    )
     p.add_argument(
         "--center", nargs=2, type=float, metavar=("X", "Y"), help="crop center as 0-1 fractions"
     )
@@ -69,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "analyze":
             return _analyze(shoot, args.jobs)
         if args.command == "sheet":
-            return _sheet(shoot, args.focus, args.center)
+            return _sheet(shoot, args.focus, args.center, args.motion)
         if args.command == "dust":
             return _dust(shoot, args.min_f, args.jobs)
         return _render(shoot, args.preview, args.only, args.force, args.jobs)
@@ -221,9 +228,18 @@ def _expand(current: plan.Plan, names: list[str]) -> list[str]:
     return stems
 
 
-def _sheet(shoot: Shoot, focus: list[str] | None, center: list[float] | None) -> int:
+def _sheet(shoot: Shoot, focus: list[str] | None, center: list[float] | None, motion: bool) -> int:
     current = plan.load(shoot.plan_path)
     measurements = _load_measurements(shoot)
+    if motion:
+        pages = sheets.motion_sheets(
+            current, measurements, sheets.embedded_preview(shoot, measurements), shoot.sheet_dir
+        )
+        for page in pages:
+            print(f"motion sheet: {page}")
+        if not pages:
+            print("no people frames slower than 1/125 s")
+        return 0
     if focus:
         at = (center[0], center[1]) if center else None
         where = f"-at-{at[0]:.2f}-{at[1]:.2f}" if at else ""

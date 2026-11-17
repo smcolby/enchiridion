@@ -6,14 +6,14 @@ drops photos that no longer exist, leaving every existing entry as edited.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import yaml
 
 from .analysis import Measurement
-from .cull import focus_floor, group_images, judge, pick_best
+from .cull import focus_floor, group_images, judge, may_show_motion, pick_best, shake_floor
 from .looks import LOOKS
 
 HEADER = """\
@@ -136,8 +136,9 @@ def update(plan: Plan, measurements: Sequence[Measurement]) -> tuple[Plan, list[
     fresh = [m for m in measurements if m.stem not in plan.images]
     next_id = 1 + max((int(g[1:]) for g in plan.groups if g[1:].isdigit()), default=0)
     floor = focus_floor(measurements)
+    shake = shake_floor(measurements)
     for i, members in enumerate(group_images(fresh)):
-        verdicts = {m.name: judge(m, members, floor) for m in members}
+        verdicts = {m.name: judge(m, members, floor, shake) for m in members}
         deleted = {name for name, v in verdicts.items() if v.delete}
         plan.groups[f"g{next_id + i:02d}"] = GroupPlan(
             images=[m.stem for m in members],
@@ -150,6 +151,35 @@ def update(plan: Plan, measurements: Sequence[Measurement]) -> tuple[Plan, list[
                 delete=v.delete, reasons=v.reasons, flags=v.flags, warnings=v.warnings
             )
     return plan, [m.stem for m in fresh]
+
+
+def motion_checks(plan: Plan, measurements: Mapping[str, Measurement]) -> list[str]:
+    """Return the frames of people whose shutter may not have frozen them.
+
+    Whole-frame sharpness misses blur confined to a moving hand when the face
+    is sharp, so these frames need a look at the whole subject.
+
+    Parameters
+    ----------
+    plan : Plan
+        Reviewed decisions; only groups with the ``people`` look count.
+    measurements : mapping of str to Measurement
+        Measurements by file stem.
+
+    Returns
+    -------
+    list of str
+        Stems in group order, leaving out delete candidates.
+    """
+    return [
+        stem
+        for group in plan.groups.values()
+        if group.look == "people"
+        for stem in group.images
+        if stem in measurements
+        and may_show_motion(measurements[stem])
+        and not plan.images.get(stem, ImagePlan()).delete
+    ]
 
 
 def load(path: Path) -> Plan:
