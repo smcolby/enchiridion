@@ -22,6 +22,7 @@ Semantic staleness review of the catalog in the enchiridion repository. Resolve 
 7. **Conflicts**: search for directives that contradict each other across layers. Precedence makes guardrails inviolable and gives narrower rules priority. A standing contradiction remains a catalog bug. Rewrite one side.
 8. **Provenance stamps**: in seeded repositories you know about, compare deployed rule copies' provenance stamps against the catalog. Long-stale stamps mean a reseed is due (repo-seed skill).
 9. **README and AGENTS drift**: re-check `README.md` and `AGENTS.md` against actual repo state. Confirm the layout tree matches the real directories, every documented command and path exists, and the skill or content inventory matches what is present. Replace duplicated live-tool output with a pointer to the tool. For example, use `python -m enchiridion doctor` for wiring and inventory rather than copying its report. Flag stale prose and embedded inventories that should be replaced with a pointer.
+10. **Vendored releases**: run `python -m enchiridion vendor status`. For each collection behind upstream, run `vendor update <name>` and read the printed log and diff for new network calls, credential handling, or instructions that conflict with doctrine. Commit the pointer bump only after that review, or record why the current pin stays.
 
 ## Output
 

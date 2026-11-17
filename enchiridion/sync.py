@@ -575,9 +575,44 @@ def inspect_skills() -> list[Diagnostic]:
     return diagnostics
 
 
+def inspect_vendored_skills() -> list[Diagnostic]:
+    """Return frontmatter and link-name diagnostics for vendored skills.
+
+    Vendored content is read-only upstream material, so only the fields a
+    harness needs to load it are checked; catalog lints do not apply.
+    """
+    remediation = "add the skill to the vendor's exclude list in tools/harnesses.toml"
+    registry_path = REPO / "tools/harnesses.toml"
+    try:
+        vendored = registry.vendored_skills()
+        registry.resolve_skill_sources(registry.skills(), vendored, REPO)
+    except ValueError as error:
+        diagnostic = Diagnostic(
+            "skills", registry_path, Status.ERROR, str(error), remediation=remediation
+        )
+        return [diagnostic]
+
+    # Require a description so harnesses can match the skill
+    diagnostics: list[Diagnostic] = []
+    for skill in vendored:
+        rel = skill.source.relative_to(REPO)
+        if skill.description:
+            continue
+        diagnostics.append(
+            Diagnostic(
+                "skills",
+                skill.source,
+                Status.ERROR,
+                f"{rel}: vendored skill '{skill.name}' has no description",
+                remediation=remediation,
+            )
+        )
+    return diagnostics
+
+
 def check_skills() -> int:
-    """Schema-validate shared skill frontmatter and return the error count."""
-    diagnostics = inspect_skills()
+    """Schema-validate shared and vendored skill frontmatter and return the error count."""
+    diagnostics = inspect_skills() + inspect_vendored_skills()
     for diagnostic in diagnostics:
         if diagnostic.status is Status.WARNING:
             print(f"  WARN  {diagnostic.summary}")

@@ -1,0 +1,3 @@
+[submodule "vendor/science-skills"]
+	path = vendor/science-skills
+	url = https://github.com/google-deepmind/science-skills.git

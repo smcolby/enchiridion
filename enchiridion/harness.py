@@ -56,7 +56,7 @@ def remove_harness(name: str) -> None:
             target.unlink()
             print(f"  rm     {target}")
     if "skill_dir" in config:
-        for skill in registry.skills():
+        for skill in registry.skill_sources():
             _unlink_if_symlink(registry.expand(config["skill_dir"]) / skill)
 
     # Preserve tracked harness content for explicit maintainer review
