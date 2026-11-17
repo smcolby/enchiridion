@@ -294,6 +294,23 @@ def test_tone_equalizer_keeps_the_preset_otherwise() -> None:
     assert step.params[60:] == preset[60:]
 
 
+def test_tone_equalizer_sky_replaces_only_the_whites_and_speculars_bands() -> None:
+    preset = modules.library()["tone_equalizer"].params
+
+    step = modules.tone_equalizer(-3.0, 0.0, sky=-2.0)
+
+    assert struct.unpack_from("<2f", step.params, 28) == (-2.0, -2.0)
+    assert step.params[:28] == preset[:28]
+    assert step.params[36:56] == preset[36:56]
+
+
+def test_build_history_passes_sky_to_the_tone_equalizer() -> None:
+    steps = looks.build_history(xmp.read_history(PROBE), looks.LOOKS["people"], 0.0, MASK, sky=-1.5)
+
+    toneequal = next(s for s in steps if s.operation == "toneequal")
+    assert struct.unpack_from("<2f", toneequal.params, 28) == (-1.5, -1.5)
+
+
 def test_tone_equalizer_follows_the_rendered_exposure() -> None:
     probe = xmp.read_history(PROBE)
 
@@ -586,8 +603,9 @@ def test_update_drops_photos_that_no_longer_exist() -> None:
             "g01": {"images": ["a"], "pick": "a", "look": "people"},
             "g02": {"images": ["a"], "pick": "a", "look": "people"},
         },
+        {"g01": {"images": ["a"], "pick": "a", "look": "people", "sky": 1.0}},
     ],
-    ids=["unknown-look", "pick-outside-group", "image-in-two-groups"],
+    ids=["unknown-look", "pick-outside-group", "image-in-two-groups", "brightening-sky"],
 )
 def test_rejects_inconsistent_plans(tmp_path: Path, groups: dict) -> None:
     import yaml

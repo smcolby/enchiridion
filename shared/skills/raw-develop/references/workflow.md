@@ -59,6 +59,29 @@ them. The contrast compensation stays at 0: the auto value would expand the
 mask on 81 of the 82 frames, which strengthens the compression on frames with a
 narrow tonal range.
 
+## Backlit sky
+
+Portraits shot into a sunset are exposed for faces, which blows out the sky
+behind them. On a 2026 coastal shoot, the sky's green and blue channels reached
+the sensor's white point while red was still recorded. The group option `sky`
+replaces the soft preset's whites and speculars bands (-1 and 0 EV of mask
+luminance, gains of -0.42 and -0.25 EV) with one stronger gain. At -2.0 on four
+sunset portraits, face L* moved by at most 0.3 and sky L* fell by 6 to 9, which
+brought back cloud and the horizon line. Full-size crops of hair against sky
+showed no halos. Other edits tested on the same frames did worse:
+
+- darktable's "people with backlight" mask (blending 1, feathering 10, 3
+  iterations) brightened faces by 0.5 to 0.7 L* and darkened the sky less.
+- Darkening the highlights band and adding a shadows pull in color balance rgb
+  made faces read as too shadowed to the person photographed.
+- Segmentation highlight reconstruction changed nothing: it rebuilds only areas
+  clipped in all three channels, and these frames had none.
+- Reconstruct color, a stronger pull on the top bands with the backlight mask,
+  and sigmoid skew -0.2 each moved the sky by 1 to 3 L*.
+
+Clipped color does not come back. The recovered sky renders as a soft warm tone,
+not blue.
+
 ## Exposure
 
 The camera's meter already chose each frame's brightness, so the engine trusts

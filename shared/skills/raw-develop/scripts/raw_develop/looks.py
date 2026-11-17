@@ -53,6 +53,7 @@ def build_history(
     calibration: Step | None = None,
     warm_shadows: float = 0.0,
     haze: float = 0.0,
+    sky: float = 0.0,
 ) -> list[Step]:
     """Return the full history for one image.
 
@@ -76,6 +77,9 @@ def build_history(
         Shadow warming for heavily pushed frames, as a fraction. Defaults to 0 (off).
     haze : float, optional
         Haze removal strength. Defaults to 0 (off).
+    sky : float, optional
+        Tone equalizer gain in stops for the brightest tones, to recover bright
+        sky behind backlit subjects. Defaults to 0 (the preset's bands).
 
     Returns
     -------
@@ -94,7 +98,7 @@ def build_history(
 
     library = modules.library()
     steps += [library[name] for name in BASE_MODULES]
-    steps.append(modules.tone_equalizer(mask[0] + ev, mask[1] + ev))
+    steps.append(modules.tone_equalizer(mask[0] + ev, mask[1] + ev, sky))
     steps.append(library["sharpen_aa_filter"])
     if haze:
         steps.append(modules.haze_removal(haze))
