@@ -1,0 +1,61 @@
+# Editorial rules
+
+The prose follows the `blog-voice` and `writing-conventions` rules in the
+coding-rules catalog. This file adds the rules specific to report pages. Where
+a harness has no access to those rules, the points below that repeat them are
+the minimum.
+
+## Narrative
+
+- Write for a linear reader. Do not refer forward to later analysis ("section
+  04 checks", "below", "the next subsection"). Links back to earlier sections
+  are fine, and the setup roadmap may link forward to whole sections.
+- Introduce each quantity where it is first used, with its symbol and hover
+  code.
+- Report what the analysis shows. Do not offer a mechanism the analysis did not
+  test. When the cause is unknown, write that it is "not identified".
+- Do not pose open questions or list future work.
+- Write short sections. A reader with an undergraduate science background should
+  follow each subsection.
+- Do not point at a figure in the same section with "(figure)"; it is
+  adjacent. Refer to a figure only when it lies in another section, with a link.
+
+## Numbers
+
+- Every number comes from the analysis repository's scripts. When results are
+  averaged over replicates (seeds, folds, runs), say so once in the setup and
+  report the averages.
+- The figures show the values. In text, group results by outcome ("A and B are
+  inside the range, C is below it") and give a number only when a sentence
+  needs it, one or two per paragraph at most.
+- Do not write back-to-back lists of numbers.
+- Report counts plainly ("4 of 9 endpoints"); when a case is borderline, say so
+  ("four, plus one borderline").
+
+## Figures
+
+- Captions and legends tell the reader how to read the figure: what the marks,
+  lines, and shading mean, and what each axis shows. They contain no
+  interpretation, no values, and nothing self-evident.
+- How the figure was built belongs in the setup paragraph before it.
+- Give every figure a title that states what is plotted against what.
+
+## Verdicts
+
+- Each tested explanation ends in one verdict: Rejected, Partial, or Accepted.
+- Rejected: the figure shows the explanation does not account for the result.
+  Partial: it accounts for some cases or part of the effect. Accepted: it
+  accounts for the result.
+- The verdict paragraph states what the figure shows, grouped by outcome, and
+  stops. It does not restate the setup.
+
+## Mechanics
+
+- Chips (`.tag`) mark an entity at its first mention in each paragraph only.
+- Links to sections are clickable: `<a href="#s02">section 02</a>`.
+- No em dashes, en dashes, or double hyphens in prose. Write ranges as `5-10`
+  or "5 to 10".
+- Avoid the filler words the `writing-conventions` rule lists, including
+  own, never, get, keep, hold, take, set (except as a noun such as "test set"),
+  either, neither, and both.
+- Do not use the "not X but Y" pivot. State the subject directly.
