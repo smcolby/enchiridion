@@ -3,6 +3,9 @@
 A report is a single reading column of numbered sections. The reader reads
 from top to bottom, and each section depends only on what came before it.
 
+The markup below is what the build emits. `references/repository.md` gives the
+Markdown source for each element.
+
 ## Header
 
 - `<h1>`: the page title, two to four words. Entries in one series can share a
@@ -27,7 +30,7 @@ job.
 | 03 | Main result: how the test works, its figure, and one results paragraph | Yes |
 | 04 | Tested explanations: one subsection per candidate explanation | When results need explaining |
 | 05 | Implications: bold-lead paragraphs, one recommendation each | Yes |
-| 06 | Reproducibility: repository link, environment, and a table of scripts | Yes |
+| 06 | Reproducibility: the page's repository, the upstream commit, the environment, and a table of scripts | Yes |
 | 07 | Equations and symbols: the equation table, the symbol table, and the source legend | When the page uses symbols |
 | A | Appendix: supporting tables too long for the main text | Optional |
 
@@ -72,9 +75,20 @@ followed by the evidence for it from this page in two or three sentences.
 
 ## Reproducibility
 
-Link the repository, give the install command, and list the scripts in the
-order to run them, each with one line on what it writes. Include the script that
-embeds figure data into the page.
+Write the section as a `::: repro` block. It contains:
+
+- The page's repository by name in code (`report-title`), left unlinked until
+  a remote exists.
+- With an upstream, the upstream repository and the commit step 00 recorded,
+  quoted from its provenance record, such as
+  `{{ provenance.entities.source_commit[:7] }}`.
+- The install command.
+- A table of every script in `run/` in run order, each with one line on what
+  it writes and links to the sections it feeds, ending with the build script.
+  The build fails when the table misses a script or lists them out of order.
+- Counts as template expressions, as everywhere in the prose.
+- When a figure simulates live in the browser, one sentence that says its
+  values can differ slightly from the text, which quotes the seeded step.
 
 ## Equations and symbols
 

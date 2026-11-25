@@ -1,6 +1,8 @@
 """Tests for the page checker shipped with the analysis-report skill."""
 
 import importlib.util
+import shutil
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -34,12 +36,61 @@ def _messages(html: str, level: str | None = None) -> list[str]:
     return [f.message for f in checker.check_page(html) if level in (None, f.level)]
 
 
-def test_template_is_clean() -> None:
-    html = (SKILL / "assets/template.html").read_text(encoding="utf-8")
+@pytest.fixture
+def scaffold_page(tmp_path: Path) -> Path:
+    """Build the untouched scaffold in a scratch copy and return the page."""
+    pytest.importorskip("jinja2")
+    pytest.importorskip("markdown")
+    repo = tmp_path / "page"
+    shutil.copytree(SKILL / "assets/scaffold", repo, ignore=shutil.ignore_patterns(".venv"))
+    subprocess.run([sys.executable, "run/02_build.py"], cwd=repo, check=True, capture_output=True)
+    return repo / "dist/page.html"
 
-    findings = checker.check_page(html)
+
+def test_scaffold_page_is_clean(scaffold_page: Path) -> None:
+    findings = checker.check_page(scaffold_page.read_text(encoding="utf-8"))
 
     assert findings == []
+
+
+def test_scaffold_prose_has_no_untemplated_decimals() -> None:
+    source = (SKILL / "assets/scaffold/content/page.md").read_text(encoding="utf-8")
+
+    assert checker.check_source(source) == []
+
+
+def test_scaffold_rebuild_is_byte_identical(scaffold_page: Path) -> None:
+    first = scaffold_page.read_bytes()
+
+    subprocess.run([sys.executable, "run/02_build.py"], cwd=scaffold_page.parents[1], check=True)
+
+    assert scaffold_page.read_bytes() == first
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'Quoted "0.26" stays.',
+        "Code `0.26` stays.",
+        "Template {{ ex.rho | f2 }} stays.",
+        "A [link](#s0.1) target stays.",
+        "> 0.26 in a block quote stays.",
+    ],
+)
+def test_source_check_skips_exempt_spans(line: str) -> None:
+    assert checker.check_source(line) == []
+
+
+def test_source_check_warns_on_decimal_in_prose() -> None:
+    findings = checker.check_source("Intro.\nThe correlation is 0.26 here.")
+
+    assert [(f.line, f.message) for f in findings] == [
+        (2, "decimal literal '0.26'; template it from the results")
+    ]
+
+
+def test_source_check_skips_fenced_blocks() -> None:
+    assert checker.check_source("```\nx = 0.26\n```") == []
 
 
 @pytest.mark.parametrize(
@@ -160,6 +211,16 @@ def test_flags_malformed_verdict(classes: str) -> None:
     html = _page(f'<p><span class="{classes}">X.</span></p>')
 
     assert _messages(html, "error") == ["verdict needs exactly one of rejected, partial, accepted"]
+
+
+def test_main_reports_source_warnings_without_failing(tmp_path: Path) -> None:
+    page = tmp_path / "page.html"
+    page.write_text(_page("<p>Clean.</p>"), encoding="utf-8")
+    source = tmp_path / "page.md"
+    source.write_text("The value is 0.26.", encoding="utf-8")
+
+    assert checker.main([str(page), "--source", str(source)]) == 0
+    assert checker.main([str(page), "--source", str(source), "--strict"]) == 1
 
 
 def test_main_exits_nonzero_only_on_errors(tmp_path: Path) -> None:

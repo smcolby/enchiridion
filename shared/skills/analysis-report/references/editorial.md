@@ -52,7 +52,7 @@ the minimum.
 ## Mechanics
 
 - Chips (`.tag`) mark an entity at its first mention in each paragraph only.
-- Links to sections are clickable: `<a href="#s02">section 02</a>`.
+- Links to sections are clickable: `[section 02](#s02)`.
 - No em dashes, en dashes, or double hyphens in prose. Write ranges as `5-10`
   or "5 to 10".
 - Avoid the filler words the `writing-conventions` rule lists, including

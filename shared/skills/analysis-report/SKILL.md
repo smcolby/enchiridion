@@ -2,10 +2,10 @@
 name: analysis-report
 description: >
   Write an evidence-driven analysis report as one self-contained HTML page in
-  the house series style: Dracula palette, numbered sections, figures with
-  reading guides, verdicts on tested explanations, and hover definitions from
-  an equations-and-symbols reference. Use for a new entry in the report series
-  or any analysis write-up as a web page.
+  the house series style (Dracula palette, numbered sections, figures with
+  reading guides, verdicts, hover definitions), built from a page repository
+  of Markdown prose, analysis results, and chart code. Use for a new entry in
+  the report series or any analysis write-up as a web page.
 ---
 
 # Analysis report page
@@ -16,44 +16,54 @@ The page matches three earlier reports in look and structure ("Uncertain
 assays", "Uncertain uncertainties", and "Uncertain uncertainties,
 continued"). The topic is open; the structure and conventions are fixed.
 
-Any agent can follow this skill. The page has no build step and no external
-requests, so it opens from disk in a browser. A harness with a publishing tool
-(such as Claude's Artifact tool) can publish the same file.
+Each page is built from a repository: Markdown prose, an equations and
+symbols file, the analysis results as JSON, and chart code. A build script
+writes the page, filling every number in the text and every figure from the
+results, so the page cannot drift from the analysis. Nobody edits the built
+HTML. The output needs no build step or network to open: it is one file that
+opens from disk in a browser, and a harness with a publishing tool (such as
+Claude's Artifact tool) can publish the same file.
 
 ## Files
 
 | Path | Contents |
 |---|---|
-| `assets/template.html` | The page skeleton: theme tokens, components, chart kit, and the hover-definition script, with placeholder content |
+| `assets/scaffold/` | A page repository to copy: renderer, reference module, build script, stylesheet, chart kit, one example figure, starter prose and reference, tests, and README and AGENTS templates |
+| `references/repository.md` | The repository layout, steps, Markdown dialect, numbers, provenance, determinism, editing, and migration |
 | `references/structure.md` | The section skeleton and what each section contains |
-| `references/style.md` | Colors, type, and every component with its markup |
+| `references/style.md` | Colors, type, and every component with the markup the build emits |
 | `references/editorial.md` | Rules for prose, captions, verdicts, and numbers |
-| `references/workflow.md` | Drafting, review, render checks, and delivery |
+| `references/workflow.md` | Drafting, review, render and reproducibility checks, delivery, and revisions |
 | `scripts/check_page.py` | A standard-library checker for the mechanical rules |
 
 ## Procedure
 
 1. Confirm the inputs before writing: the question the page answers, the
-   scripts that compute every number (an analysis repository, or a script
-   beside the page for simulated or standalone work), and any earlier work the
-   background links to. Ask for whichever is missing. Do not invent numbers.
+   upstream repository and commit when the expensive work lives elsewhere,
+   and any earlier work the background links to. Ask for whichever is
+   missing. Do not invent numbers.
 2. Read `references/structure.md` and outline the sections: which are
    required, which apply to this analysis, and the one question each answers.
-3. Copy `assets/template.html` to the output path. Replace the placeholder
-   content section by section, using the components in `references/style.md`.
-   Change the CSS tokens and the chart kit only to add something new, and add
-   it in the same style.
-4. Write the figure data with a script that replaces the `const DATA = ...;`
-   line, so the figures and the numbers stay in step. Numbers in prose and
-   tables come from the fact sheet those scripts produce (see
-   `references/workflow.md`); recheck them after every rerun. List the scripts
-   in the reproducibility section.
-5. Draft the prose against `references/editorial.md`. Fill the equations and
-   symbols reference as each symbol enters the text.
-6. Run `python scripts/check_page.py PAGE.html` and fix every error. Review
-   each warning; a warning can stand only when the rule allows the case.
-7. Render the page and review it as described in `references/workflow.md`,
-   then deliver it as described there.
+3. Scaffold the repository: copy `assets/scaffold/` to a new directory, rename
+   the project in `pyproject.toml`, the title in the README, and `SLUG` in the
+   build script with its Markdown file, then run `git init`, `uv lock`, and
+   `uv sync`. Read `references/repository.md`.
+4. Write the steps. Adapt `run/00_import.py` to the upstream table, or delete
+   it when there is no upstream. Replace `run/01_example.py` with the analysis
+   steps, each writing one results file, and list them in the build script's
+   `RESULTS` table. Run them.
+5. Draft the prose in `content/<page>.md` against `references/editorial.md`,
+   writing every analysis-derived number as a template expression. Fill
+   `content/reference.yaml` as each symbol enters the text. Draw each figure
+   in `site/` from `BUNDLE`.
+6. Build with the last step, then run this skill's checker from the page
+   repository,
+   `python <skill>/scripts/check_page.py dist/<page>.html --source content/<page>.md`,
+   and fix every error. Review each warning; a warning can stand only when the
+   rule allows the case.
+7. Run the render, determinism, and fresh-environment checks in
+   `references/workflow.md`, commit the sources and results, and deliver the
+   page from `dist/` as described there.
 
 ## Harness notes
 
@@ -61,5 +71,5 @@ requests, so it opens from disk in a browser. A harness with a publishing tool
   through it; when it provides a Critic, run a review pass before delivery.
   Otherwise apply the `blog-voice` and `writing-conventions` rules directly.
 - **Publishing.** With a publishing tool, follow that tool's page contract and
-  publish the file. Without one, deliver the HTML file at the path the user
-  gave.
+  publish the built file. Without one, deliver the HTML file at the path the
+  user gave.

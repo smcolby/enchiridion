@@ -1,7 +1,9 @@
 # Visual style
 
-All values live in `assets/template.html`. This file explains them and gives
-the markup for each component. Use the tokens, not raw colors.
+All values live in the scaffold's `site/style.css` and
+`site/js/00-chart-kit.js`. This file explains them and gives the markup the
+build emits for each component; `references/repository.md` gives the Markdown
+source of each. Use the tokens, not raw colors.
 
 ## Theme
 
@@ -47,7 +49,9 @@ red) after those.
 
 **Figure panel.** Title, figure, then optional chips, legend, and caption. The
 canvas height attribute gives its drawn height; `aria-label` describes the
-figure for screen readers.
+figure for screen readers. The figure directive's body becomes the
+`.chart-caption` blocks; chips, a swatch legend, and controls belong in the
+figure's partial.
 
 ```html
 <div class="chart-panel">
@@ -59,9 +63,9 @@ figure for screen readers.
 </div>
 ```
 
-**Entity chip.** `<span class="tag dot e-KEY">Label</span>`. The `ENTITIES`
-array in the template's script lists each key, label, and color token, and
-generates the chip colors.
+**Entity chip.** `<span class="tag dot e-KEY">Label</span>`. The `entities`
+list in `content/reference.yaml` gives each key, label, and color token; the
+build writes the chip colors and the `ENTITIES` array the figures read.
 
 **Verdict.** `<span class="verdict rejected">Rejected.</span>`, with
 `partial` (yellow) and `accepted` (green) as the other values.
@@ -99,13 +103,15 @@ with `class="num"`.
 `computed`, `literature`, `simulated`, `toy`, and `notation`. Fitted
 parameters use `computed`.
 
-**Subscripts.** Write `x<sub>i</sub>` in HTML, including hover tooltips, and
-`x_i` only in canvas text, which `subText` draws as a subscript. Symbol-table
-keys use the `x_i` form.
+**Subscripts.** Write `x_i` in prose code spans, which the build renders as
+`x<sub>i</sub>`, and in canvas text, which `subText` draws as a subscript.
+Write `x<sub>i</sub>` in partials and tooltip HTML. Symbol-table keys use the
+`x_i` form.
 
 ## Figures
 
-Draw figures on `<canvas>` with the chart kit in the template:
+Draw figures on `<canvas>` with the chart kit in `site/js/00-chart-kit.js`,
+from the results in `BUNDLE`:
 
 - `figure(id, draw)` registers a figure; `draw(ctx, W, pts)` paints it at
   width `W` and pushes `{x, y, html}` hover points into `pts`. The hover
@@ -118,6 +124,8 @@ Draw figures on `<canvas>` with the chart kit in the template:
   cover the common marks.
 - Read colors from `C` (filled from the tokens), not from literal colors, so
   figures redraw correctly when the theme changes.
+- Format a value drawn on the canvas with `fixed(v, d)` or `pct(v, d)`, which
+  round as the prose filters do.
 
 Use consistent marks across a page: one color per entity, filled markers for
 the flagged state, hollow for the unflagged state, half-filled when replicates

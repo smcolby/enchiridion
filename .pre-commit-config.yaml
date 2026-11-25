@@ -11,10 +11,11 @@ repos:
     hooks:
       - id: pyright
 
-        # Install pytest, Hypothesis, Plotly, and the raw-develop extra so rule
-        # exemplars and the scihub, Ghost, and raw-develop engines import cleanly
+        # Install pytest, Hypothesis, Plotly, and the raw-develop and analysis-report
+        # extras so rule exemplars, the scihub, Ghost, and raw-develop engines, and the
+        # analysis-report scaffold import cleanly
         additional_dependencies:
-          [rich, pyyaml, pytest, hypothesis, plotly, kaleido, numpy, pillow, rawpy, scipy]
+          [rich, pyyaml, pytest, hypothesis, plotly, kaleido, numpy, pillow, rawpy, scipy, jinja2, markdown]
 
   - repo: local
     hooks:

@@ -8,7 +8,10 @@ paragraph, and malformed verdicts. It uses only the standard library, so any
 agent can run it.
 
 Run it as ``python check_page.py PAGE.html``. Errors exit with status 1;
-warnings print but exit 0 unless ``--strict`` is given.
+warnings print but exit 0 unless ``--strict`` is given. With
+``--source content/PAGE.md``, it also warns on decimal literals in the prose
+outside quotations, code, and template expressions, so a number that should
+come from the results surfaces in review.
 """
 
 from __future__ import annotations
@@ -97,6 +100,21 @@ DASH_RE = re.compile("[\u2013\u2014]|(?<!-)--(?!-)")
 
 # Allow a lone dash as an empty-value placeholder that a script fills in
 PLACEHOLDER_RE = re.compile("\\s*[\u2013\u2014-]\\s*")
+
+# Spans of a prose source that may contain a literal number: template expressions,
+# code spans, quotations, and link targets
+SOURCE_EXEMPT_RE = re.compile(
+    r"""
+    \{\{.*?\}\} | \{%.*?%\}       # template expressions and statements
+    | (`+).+?\1                   # code spans
+    | "[^"]*" | \u201c[^\u201d]*\u201d  # quotations
+    | \]\([^)]*\)                 # link targets
+    | \{[#.][^}]*\}               # heading anchors and span classes
+    """,
+    re.VERBOSE,
+)
+DECIMAL_RE = re.compile(r"(?<![\w.])\d+\.\d+(?!\w|\.\d)")
+FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
 # Sections whose roadmap sentence may link forward to later sections
 ROADMAP_SECTIONS = {"s00", "s01"}
@@ -376,6 +394,37 @@ def check_page(html: str) -> list[Finding]:
     return sorted(findings, key=lambda f: (f.line, f.level, f.message))
 
 
+def check_source(markdown: str) -> list[Finding]:
+    """Warn on decimal literals in a page's prose source.
+
+    Template expressions, code spans, fenced blocks, block quotes, quoted
+    text, link targets, and attribute blocks are skipped.
+
+    Parameters
+    ----------
+    markdown : str
+        The prose source, such as ``content/page.md``.
+
+    Returns
+    -------
+    list of Finding
+        One warning per decimal literal, in line order.
+    """
+    findings: list[Finding] = []
+    in_fence = False
+    for number, line in enumerate(markdown.splitlines(), start=1):
+        if FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence or line.lstrip().startswith(">"):
+            continue
+        prose = SOURCE_EXEMPT_RE.sub(" ", line)
+        for literal in DECIMAL_RE.finditer(prose):
+            message = f"decimal literal '{literal.group()}'; template it from the results"
+            findings.append(Finding(number, "warning", message))
+    return findings
+
+
 def main(argv: list[str] | None = None) -> int:
     """Check one page and return the process exit status."""
     ap = argparse.ArgumentParser(
@@ -383,10 +432,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("page", type=Path, help="the HTML page to check")
     ap.add_argument("--strict", action="store_true", help="exit 1 on warnings too")
+    ap.add_argument(
+        "--source", type=Path, help="the page's prose source, checked for untemplated numbers"
+    )
     args = ap.parse_args(argv)
-    findings = check_page(args.page.read_text(encoding="utf-8"))
-    for finding in findings:
-        print(finding.format(str(args.page)))
+    reports = [(args.page, check_page(args.page.read_text(encoding="utf-8")))]
+    if args.source:
+        reports.append((args.source, check_source(args.source.read_text(encoding="utf-8"))))
+    for path, path_findings in reports:
+        for finding in path_findings:
+            print(finding.format(str(path)))
+    findings = [finding for _, path_findings in reports for finding in path_findings]
     errors = sum(f.level == "error" for f in findings)
     warnings = len(findings) - errors
     print(f"{errors} error(s), {warnings} warning(s)")
