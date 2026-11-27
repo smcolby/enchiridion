@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+/* Tokens: stoplight classes plus non-stoplight accents for notes and questions */
+:root {
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --ink: #12262c;
+  --muted: #566f76;
+  --line: #d8e1e0;
+  --accent: #0b6e72;
+  --accent-soft: #dcefee;
+  --focus: #c98a06;
+  --good: #1f7a3d;
+  --good-soft: #e1f2e6;
+  --okay: #7a6200;
+  --okay-soft: #fbf1c4;
+  --poor: #b4530b;
+  --poor-soft: #fde3cf;
+  --bad: #a3302a;
+  --bad-soft: #f8e1df;
+  --pink: #ff71ce;
+  --pink-soft: #ffe6f6;
+  --pink-ink: #b0127a;
+  --cyan: #01cdfe;
+  --cyan-soft: #e0f9ff;
+  --cyan-ink: #006f8f;
+  --g1: #b0127a; --g1-soft: #ffe6f6;
+  --g2: #006f8f; --g2-soft: #e0f9ff;
+  --g3: #1f7a3d; --g3-soft: #e1f2e6;
+  --g4: #7a6200; --g4-soft: #fbf1c4;
+  --g5: #5b3fa8; --g5-soft: #ece6fb;
+  --g6: #b4530b; --g6-soft: #fde3cf;
+  --font-display: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-data: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1a1e; --surface: #142a31; --ink: #e6f0ef; --muted: #96adb3; --line: #264149;
+    --accent: #4cc3c0; --accent-soft: #16393d; --focus: #f0b93a;
+    --good: #6fd08f; --good-soft: #143523; --okay: #e8d36a; --okay-soft: #39330f;
+    --poor: #f4a261; --poor-soft: #3d2412; --bad: #f08a83; --bad-soft: #3d1a18;
+    --pink-soft: #3b1433; --pink-ink: #ff8fd8; --cyan-soft: #0b3442; --cyan-ink: #6fe3ff;
+    --g1: #ff8fd8; --g1-soft: #3b1433; --g2: #6fe3ff; --g2-soft: #0b3442; --g3: #6fd08f;
+    --g3-soft: #143523; --g4: #e8d36a; --g4-soft: #39330f; --g5: #c3b0ff; --g5-soft: #2a2145;
+    --g6: #f4a261; --g6-soft: #3d2412; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1a1e; --surface: #142a31; --ink: #e6f0ef; --muted: #96adb3; --line: #264149;
+  --accent: #4cc3c0; --accent-soft: #16393d; --focus: #f0b93a;
+  --good: #6fd08f; --good-soft: #143523; --okay: #e8d36a; --okay-soft: #39330f;
+  --poor: #f4a261; --poor-soft: #3d2412; --bad: #f08a83; --bad-soft: #3d1a18;
+  --pink-soft: #3b1433; --pink-ink: #ff8fd8; --cyan-soft: #0b3442; --cyan-ink: #6fe3ff;
+  --g1: #ff8fd8; --g1-soft: #3b1433; --g2: #6fe3ff; --g2-soft: #0b3442; --g3: #6fd08f;
+  --g3-soft: #143523; --g4: #e8d36a; --g4-soft: #39330f; --g5: #c3b0ff; --g5-soft: #2a2145;
+  --g6: #f4a261; --g6-soft: #3d2412; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.wrap { margin: 0 auto; padding: 20px 16px 56px; display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(1.8rem, 6vw, 2.7rem); }
+h2 { font-size: 1.4rem; }
+h3 { font-size: 1.15rem; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.eyebrow { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.lede { margin: 0; }
+section { display: grid; gap: 12px; }
+
+/* Header */
+header { display: grid; gap: 12px; }
+.trip { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); }
+.trip strong { color: var(--ink); }
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.group { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 0.92rem; background: var(--surface); }
+.group b { font-family: var(--font-display); }
+.g1 { background: var(--g1-soft); border-color: var(--g1); } .g1 b, .gchip.g1 { color: var(--g1); }
+.g2 { background: var(--g2-soft); border-color: var(--g2); } .g2 b, .gchip.g2 { color: var(--g2); }
+.g3 { background: var(--g3-soft); border-color: var(--g3); } .g3 b, .gchip.g3 { color: var(--g3); }
+.g4 { background: var(--g4-soft); border-color: var(--g4); } .g4 b, .gchip.g4 { color: var(--g4); }
+.g5 { background: var(--g5-soft); border-color: var(--g5); } .g5 b, .gchip.g5 { color: var(--g5); }
+.g6 { background: var(--g6-soft); border-color: var(--g6); } .g6 b, .gchip.g6 { color: var(--g6); }
+.gchip { display: inline-block; font-size: 0.72rem; font-weight: 700; border: 1px solid; border-radius: 999px; padding: 1px 8px; margin-right: 6px; white-space: nowrap; }
+.gchip.spare { color: var(--muted); border-color: var(--line); background: transparent; }
+.rooms { list-style: none; padding: 0; margin: 8px 0 0; }
+.rooms li { margin-block: 6px; }
+
+/* Filters */
+.filters { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { font: inherit; font-size: 0.9rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+select.chip { padding-right: 24px; max-width: 100%; }
+.count { margin-left: auto; color: var(--muted); font-size: 0.9rem; }
+
+/* Information boxes use accents that are not stoplight colors */
+.box { background: var(--surface); border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; }
+.box.pink { background: var(--pink-soft); border-left: 4px solid var(--pink); } .box.pink b { color: var(--pink-ink); }
+.box.cyan { background: var(--cyan-soft); border-left: 4px solid var(--cyan); } .box.cyan b { color: var(--cyan-ink); }
+.box ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* Stoplight tags: one grid, one size, one order on every card */
+.tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.tag { min-width: 0; height: 118px; overflow: hidden; border-radius: 8px; border-left: 4px solid var(--line); background: var(--bg); padding: 6px 8px; display: grid; grid-template-rows: auto auto 1fr; gap: 1px; align-content: start; }
+.tag .k { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tag .v { font-weight: 700; font-size: 0.9rem; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tag .d { font-size: 0.74rem; color: var(--muted); line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+@media (min-width: 860px) { .tag { height: 104px; } }
+.tag.good { border-color: var(--good); background: var(--good-soft); } .tag.good .v { color: var(--good); }
+.tag.okay { border-color: var(--okay); background: var(--okay-soft); } .tag.okay .v { color: var(--okay); }
+.tag.poor { border-color: var(--poor); background: var(--poor-soft); } .tag.poor .v { color: var(--poor); }
+.tag.bad { border-color: var(--bad); background: var(--bad-soft); } .tag.bad .v { color: var(--bad); }
+.tag.unknown .v, .tag.neutral .v { color: var(--muted); }
+
+/* Price colored by band, with the band label above it */
+.pricebox { display: grid; gap: 0; }
+.pricebox .band { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.pricebox .big { font-family: var(--font-display); font-size: 1.65rem; font-weight: 700; line-height: 1.1; }
+.pricebox .sub { font-size: 0.85rem; color: var(--muted); }
+.pricebox .flag { color: var(--ink); font-weight: 700; }
+.priceline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pill { font-size: 0.78rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.pricebox.green .band, .pricebox.green .big { color: var(--good); }
+.pricebox.yellow .band, .pricebox.yellow .big { color: var(--okay); }
+.pricebox.orange .band, .pricebox.orange .big { color: var(--poor); }
+.pricebox.red .band, .pricebox.red .big { color: var(--bad); }
+.pricebox.unknown .band, .pricebox.unknown .big { color: var(--muted); }
+.legend { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.legend ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* Cards and top picks: the title link covers the whole card */
+.grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+@media (min-width: 860px) { .grid { grid-template-columns: 1fr 1fr; } }
+.card, .pick { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; min-width: 0; scroll-margin-top: 84px; }
+.card h3 a, .pick h3 a { color: inherit; text-decoration: none; }
+.card h3 a::after, .pick h3 a::after { content: ""; position: absolute; inset: 0; }
+.card:hover h3 a, .pick:hover h3 a { text-decoration: underline; }
+.card:has(h3 a:focus-visible), .pick:has(h3 a:focus-visible) { border-color: var(--accent); }
+.card details, .pick .box, .pick .more { position: relative; z-index: 1; }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
+.strip img, .nophoto { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: var(--accent-soft); min-width: 0; }
+.nophoto { display: grid; place-items: center; color: var(--accent); font-family: var(--font-display); padding: 8px; text-align: center; aspect-ratio: 16 / 4; }
+.body { padding: 16px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.where { color: var(--muted); font-size: 0.92rem; }
+.picks { display: grid; gap: 14px; }
+.pick .body { gap: 10px; }
+.pick .next { margin: 0; font-weight: 700; }
+.pick .more { justify-self: start; }
+@media (min-width: 860px) { .picks { grid-template-columns: 1fr 1fr; } .pick .tags { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+details { border-top: 1px solid var(--line); padding-top: 8px; }
+summary { cursor: pointer; font-weight: 700; }
+details ul { margin: 8px 0 0; padding-left: 18px; }
+details li { margin-block: 4px; }
+.quote { font-style: italic; }
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 24px; text-align: center; color: var(--muted); }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); max-width: 100%; }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 0.92rem; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+td.n { font-family: var(--font-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { height: 8px; border-radius: 4px; background: var(--accent); min-width: 2px; }
+.methods ul, .methods p { margin: 0; }
+.methods { display: grid; gap: 10px; }
+footer { color: var(--muted); font-size: 0.85rem; display: grid; gap: 6px; }
+@media (prefers-reduced-motion: no-preference) { .card, .pick { transition: border-color 0.15s; } .card:hover, .pick:hover { border-color: var(--accent); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="title"></h1>
+    <div class="trip" id="trip"></div>
+    <div class="groups" id="groups" aria-label="Party"></div>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <section aria-labelledby="picks-h" id="picks-section">
+    <h2 id="picks-h"></h2>
+    <p class="lede muted" id="picks-note"></p>
+    <details class="legend"><summary id="legend-h"></summary><div id="legend"></div></details>
+    <div class="picks" id="picks"></div>
+  </section>
+
+  <section aria-labelledby="all-h">
+    <h2 id="all-h"></h2>
+    <div class="filters" role="toolbar" id="filters"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section aria-labelledby="ro-h" id="ro-section">
+    <h2 id="ro-h"></h2>
+    <p class="lede muted" id="ro-note"></p>
+    <div class="tablewrap"><table id="ro-table"></table></div>
+  </section>
+
+  <section aria-labelledby="wx-h" id="wx-section" hidden>
+    <h2 id="wx-h"></h2>
+    <p class="lede muted" id="wx-note"></p>
+    <div class="tablewrap"><table id="wx-table"></table></div>
+  </section>
+
+  <section aria-labelledby="m-h" class="methods">
+    <h2 id="m-h"></h2>
+    <div id="methods"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script type="application/json" id="data">/*__DATA__*/</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById("data").textContent);
+  const S = D.strings;
+  const cards = D.cards;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const money = (n, cur) => {
+    if (n == null) return "?";
+    try { return new Intl.NumberFormat(D.meta.locale, { style: "currency", currency: cur || D.meta.currency, maximumFractionDigits: 0 }).format(n); }
+    catch (e) { return Math.round(n).toLocaleString() + " " + (cur || D.meta.currency); }
+  };
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+  const link = (u, text) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
+  const list = (items, cls) => items.map((x) => `<li${cls ? ` class="${cls}"` : ""}>${esc(x)}</li>`).join("");
+
+  function tagGrid(tagList) {
+    return `<div class="tags">${tagList.map((t) => `<div class="tag ${esc(t.cls)}" title="${esc(t.label + ": " + t.value + (t.detail ? " (" + t.detail + ")" : ""))}"><span class="k">${esc(t.label)}</span><span class="v">${esc(t.value)}</span><span class="d">${esc(t.detail || "")}</span></div>`).join("")}</div>`;
+  }
+
+  function priceBox(p) {
+    const band = S.bands[p.band] ? p.band : "unknown";
+    if (p.total == null && !p.range) {
+      return `<div class="pricebox unknown"><span class="band">${esc(S.bands.unknown)}</span><span class="big num">?</span></div>`;
+    }
+    const big = p.total != null ? money(p.deducted != null && p.deductions ? p.deducted : p.total) : `${money(p.range.low)} – ${money(p.range.high)}`;
+    const month = p.month ? `<span class="pill">${esc(S.stay_nights.replace("{n}", p.nights))}</span>` : "";
+    const lines = [];
+    if (p.deductions) lines.push(`${esc(S.real_price)} ${money(p.total)} · ${esc(S.after_deductions.replace("{amount}", money(p.deductions)))}`);
+    else if (p.total != null) lines.push(esc(S.all_in) + (p.estimated ? ` (${esc(S.taxes_estimated)})` : ""));
+    if (p.per_night != null) lines.push(`${money(p.per_night)} ${esc(S.per_night)}`);
+    if (p.range) lines.push(`<span class="flag">${esc(S.unconfirmed)}</span>`);
+    return `<div class="pricebox ${band}"><span class="band">${esc(S.bands[band])}</span><div class="priceline"><span class="big num">${big}</span>${month}</div><span class="sub">${lines.join(" · ")}</span></div>`;
+  }
+
+  function photos(c) {
+    if (!c.photos.length) return `<div class="nophoto">${esc(c.area || c.region || c.name)}</div>`;
+    return `<div class="strip">${c.photos.map((u) => `<img src="${esc(u)}" alt="${esc(c.name)}" loading="lazy">`).join("")}</div>`;
+  }
+
+  function roomRows(plan) {
+    const chip = (g) => g ? `<span class="gchip g${g.color}">${esc(g.label)}</span>` : `<span class="gchip spare">${esc(S.spare)}</span>`;
+    return plan.rows.map((r) => `<li>${chip(r.group)}<b>${esc(r.room)}</b>: ${esc(r.beds.join(", "))}${r.note ? ` <span class="muted">· ${esc(r.note)}</span>` : ""}</li>`).join("");
+  }
+
+  function card(c) {
+    const details = c.details.map((t) => `<li><b>${esc(t.label)}</b>: ${esc(t.value)}${t.detail ? ` <span class="muted">(${esc(t.detail)})</span>` : ""}</li>`).join("");
+    const fields = c.fields.map((f) => `<li><b>${esc(f.label)}</b>: ${esc(f.value)}</li>`).join("");
+    const transit = c.transit ? `<details><summary>${esc(S.transit)}</summary><ul>${c.transit.stops.map((s) => `<li><b>${esc(s.kind)}</b>: ${esc(s.name || "")} · ${esc(s.minutes)} min${s.lines.length ? " · " + esc(s.lines.join(", ")) : ""}</li>`).join("") || `<li>${esc(c.transit.summary)}</li>`}</ul></details>` : "";
+    const channels = c.channels.map((ch) => `<li>${esc(S.also_on)} ${link(ch.url, host(ch.url))}${ch.total != null ? ": " + money(ch.total) : ""}</li>`).join("");
+    const evidence = c.evidence.map((e) => `<li class="quote">${esc(e)}</li>`).join("");
+    const more = c.more.length ? `<details><summary>${esc(S.more_here.replace("{n}", c.more.length))}</summary><ul>${c.more.map((m) => `<li>${link(m.url, m.name)}${m.total != null ? ": " + money(m.total) : ""}${m.fit ? ", " + esc(S.beds) + " " + esc(m.fit) : ""}</li>`).join("")}</ul></details>` : "";
+    const priceDetails = [];
+    if (c.price.original) priceDetails.push(`${esc(S.quoted_in)} ${esc(c.price.original.currency)}: ${money(c.price.original.total, c.price.original.currency)}`);
+    for (const n of c.price.notes) priceDetails.push(esc(n));
+    return `<article class="card" id="card-${esc(c.slug)}" data-slug="${esc(c.slug)}">
+      ${photos(c)}
+      <div class="body">
+        <div><h3>${link(c.url, c.name)}</h3><div class="where">${esc([c.area, c.region].filter(Boolean).join(", "))}${c.type ? " · " + esc(c.type) : ""}</div></div>
+        ${priceBox(c.price)}
+        ${tagGrid(c.tags)}
+        ${c.questions.length ? `<div class="box cyan"><b>${esc(S.before_booking)}</b><ul>${list(c.questions)}</ul></div>` : ""}
+        ${c.notes.length ? `<div class="box pink"><b>${esc(S.worth_knowing)}</b><ul>${list(c.notes)}</ul></div>` : ""}
+        <details><summary>${esc(S.sleeping)}</summary><p class="muted" style="margin:6px 0 0">${esc(c.beds.summary)}</p><ul class="rooms">${roomRows(c.beds) || `<li>${esc(S.no_rooms)}</li>`}</ul></details>
+        ${details || fields ? `<details><summary>${esc(S.details)}</summary><ul>${details}${fields}</ul></details>` : ""}
+        ${transit}
+        <details><summary>${esc(S.availability_price)}</summary><ul>
+          <li>${esc(c.availability.evidence || S.no_evidence)}${c.availability.checked ? ` <span class="muted">(${esc(S.checked)} ${esc(c.availability.checked)})</span>` : ""}</li>
+          ${list(priceDetails)}${channels}
+        </ul></details>
+        ${evidence ? `<details><summary>${esc(S.evidence)}</summary><ul>${evidence}</ul></details>` : ""}
+        ${more}
+      </div>
+    </article>`;
+  }
+
+  // Filters come from the spec: area, budget band, one toggle per tagged criterion, and the sorts
+  const state = { area: "", band: "", good: [], sort: "rank" };
+  const storeKey = "lodging-filters-" + D.meta.key;
+  try { Object.assign(state, JSON.parse(localStorage.getItem(storeKey) || "{}")); } catch (e) { /* storage unavailable */ }
+  const bandRank = { green: 1, yellow: 2, orange: 3, red: 4 };
+
+  function buildFilters() {
+    const areas = [...new Set(cards.map((c) => c.area).filter(Boolean))].sort();
+    const parts = [];
+    if (areas.length > 1) parts.push(`<select class="chip" id="f-area" aria-label="${esc(S.area)}"><option value="">${esc(S.all_areas)}</option>${areas.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("")}</select>`);
+    parts.push(`<select class="chip" id="f-band" aria-label="${esc(S.budget)}"><option value="">${esc(S.any_price)}</option><option value="green">${esc(S.bands.green)}</option><option value="yellow">${esc(S.up_to_yellow)}</option></select>`);
+    for (const f of D.filters) parts.push(`<button class="chip" type="button" data-good="${esc(f.id)}" aria-pressed="false">${esc(S.only.replace("{label}", f.label))}</button>`);
+    parts.push(`<select class="chip" id="f-sort" aria-label="${esc(S.sort)}">${D.sorts.map((s) => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join("")}</select>`);
+    parts.push(`<span class="count" id="count"></span>`);
+    $("filters").innerHTML = parts.join("");
+    $("filters").setAttribute("aria-label", S.filters);
+  }
+
+  function render() {
+    const sortKeys = {
+      rank: (c) => -c.score,
+      price: (c) => c.price.deducted ?? c.price.total ?? c.price.range?.low ?? 1e12,
+      weather: (c) => c.rain ?? 1e9,
+    };
+    let list = cards.filter((c) =>
+      (!state.area || c.area === state.area) &&
+      (!state.band || (bandRank[c.price.band] || 9) <= bandRank[state.band]) &&
+      state.good.every((id) => c.tags.concat(c.details).some((t) => t.id === id && t.cls === "good")));
+    const key = sortKeys[state.sort] || sortKeys.rank;
+    list = list.slice().sort((a, b) => key(a) - key(b));
+    $("grid").innerHTML = list.length ? list.map(card).join("") : `<div class="empty">${esc(S.no_match)}</div>`;
+    $("count").textContent = S.count.replace("{shown}", list.length).replace("{total}", cards.length);
+    if ($("f-area")) $("f-area").value = state.area;
+    $("f-band").value = state.band;
+    $("f-sort").value = state.sort;
+    for (const b of document.querySelectorAll("[data-good]")) b.setAttribute("aria-pressed", String(state.good.includes(b.dataset.good)));
+    try { localStorage.setItem(storeKey, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  }
+
+  function pickCard(p, index) {
+    const c = cards.find((x) => x.slug === p.slug);
+    if (!c) return "";
+    const next = (c.questions.length || p.notes.length) ? S.next_ask.replace("{channel}", p.channel) : S.next_book.replace("{channel}", p.channel);
+    return `<article class="pick">
+      ${photos(c)}
+      <div class="body">
+        <div class="eyebrow">#${index + 1} · ${esc([c.area, c.region].filter(Boolean).join(", "))}</div>
+        <h3>${link(c.url, c.name)}</h3>
+        ${priceBox(c.price)}
+        ${tagGrid(c.tags)}
+        ${p.notes.length ? `<div class="box pink"><b>${esc(S.worth_knowing)}</b><ul>${list(p.notes)}</ul></div>` : ""}
+        ${c.questions.length ? `<div class="box cyan"><b>${esc(S.before_booking)}</b><ul>${list(c.questions)}</ul></div>` : ""}
+        <p class="next">${esc(next)}</p>
+        <button class="chip more" type="button" data-slug="${esc(p.slug)}">${esc(S.full_card)}</button>
+      </div>
+    </article>`;
+  }
+
+  // Static text
+  document.title = D.meta.title;
+  $("eyebrow").textContent = D.meta.eyebrow;
+  $("title").textContent = D.meta.title;
+  $("trip").innerHTML = D.trip.map((t) => `<span>${t}</span>`).join("");
+  $("groups").innerHTML = D.groups.map((g) => `<div class="group g${g.color}"><b>${esc(g.label)}</b><br>${esc(g.text)}</div>`).join("");
+  $("groups").hidden = D.groups.length < 2;
+  $("lede").innerHTML = D.copy.lede || "";
+  $("picks-h").textContent = S.top_picks;
+  $("picks-note").textContent = D.copy.picks_note || "";
+  $("legend-h").textContent = S.legend;
+  $("legend").innerHTML = `<ul>${D.legend.map((l) => `<li>${l}</li>`).join("")}</ul>`;
+  $("all-h").textContent = S.all_properties;
+  $("ro-h").textContent = S.ruled_out;
+  $("ro-note").textContent = D.copy.ruled_out_note || "";
+  $("m-h").textContent = S.methods;
+  $("methods").innerHTML = D.methods.map((m) => `<p>${esc(m)}</p>`).join("") + (D.copy.methods_html || "");
+  $("footer").innerHTML = `<span>${esc(S.footer.replace("{date}", D.meta.generated))}</span><span>${D.attribution.map((a) => a).join(" · ")}</span>`;
+
+  buildFilters();
+  $("picks").innerHTML = D.picks.map(pickCard).join("") || `<div class="empty">${esc(S.no_picks)}</div>`;
+  $("picks-section").hidden = false;
+
+  $("ro-table").innerHTML = `<thead><tr><th>${esc(S.property)}</th><th>${esc(S.where)}</th><th>${esc(S.why)}</th><th>${esc(S.total)}</th></tr></thead><tbody>` +
+    D.ruled_out.map((r) => `<tr><td>${link(r.url, r.name)}</td><td>${esc(r.where)}</td><td>${esc(r.reason)}</td><td class="n">${r.total != null ? money(r.total) : ""}</td></tr>`).join("") + "</tbody>";
+
+  if (D.weather) {
+    const rows = D.weather.rows;
+    const max = Math.max(...rows.map((r) => r.rain_mm || 0), 1);
+    $("wx-section").hidden = false;
+    $("wx-h").textContent = S.weather_title.replace("{window}", D.weather.window);
+    $("wx-note").textContent = D.weather.note;
+    $("wx-table").innerHTML = `<thead><tr><th>${esc(S.where)}</th><th>${esc(S.rain)}</th><th></th><th>${esc(S.wet_days)}</th><th>${esc(S.sunny_days)}</th><th>${esc(S.listings)}</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${esc(r.rain_mm)} mm</td><td style="width:26%"><div class="bar" style="width:${((r.rain_mm || 0) / max) * 100}%"></div></td><td class="n">${esc(r.wet_days)}</td><td class="n">${esc(r.sunny_days)}</td><td class="n">${esc(r.listings)}</td></tr>`).join("") + "</tbody>";
+  }
+
+  $("filters").addEventListener("change", (e) => {
+    if (e.target.id === "f-area") state.area = e.target.value;
+    if (e.target.id === "f-band") state.band = e.target.value;
+    if (e.target.id === "f-sort") state.sort = e.target.value;
+    render();
+  });
+  $("filters").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-good]");
+    if (!b) return;
+    const id = b.dataset.good;
+    state.good = state.good.includes(id) ? state.good.filter((x) => x !== id) : [...state.good, id];
+    render();
+  });
+  // Clear filters so the pick's card shows, then scroll past the sticky bar
+  $("picks").addEventListener("click", (e) => {
+    const b = e.target.closest(".more");
+    if (!b) return;
+    Object.assign(state, { area: "", band: "", good: [] });
+    render();
+    const target = document.getElementById("card-" + b.dataset.slug);
+    if (!target) return;
+    const bar = $("filters").getBoundingClientRect().height;
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - bar - 12, behavior: "smooth" });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

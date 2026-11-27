@@ -1,0 +1,23 @@
+# Per-trip wording for the report. Save as copy.yaml in the trip folder.
+# Every key is optional; the report generates defaults from the spec.
+
+# Small line above the title
+eyebrow: Late summer 2027 · Hohe Tauern
+
+# One short paragraph under the header. HTML is allowed.
+lede: >
+  Four adults and a baby, based in a chalet near the trailheads. Prices are for the
+  six nights, all in, after included breakfast.
+
+# Note above the top picks
+picks_note: Ordered by how well each place matches the ranking criteria.
+
+# Note above the ruled-out table
+ruled_out_note: Places checked and left out, with the first rule each one failed.
+
+# Extra HTML appended to the methods section
+methods_html: <p>Source notes and local rules are in regional-notes.md.</p>
+
+# Interface strings to override, for example for another language
+strings:
+  top_picks: Top picks

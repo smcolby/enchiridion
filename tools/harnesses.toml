@@ -16,6 +16,7 @@ skills = [
     "blog-to-zenodo",
     "raw-develop",
     "analysis-report",
+    "lodging-finder",
 ]
 
 # Enforce an approximate token ceiling for all always-on doctrine

@@ -123,6 +123,8 @@ Personas carry stance only. Procedure belongs in a playbook, and conventions bel
 
 **Seed a repository:** invoke the `repo-seed` skill from any harness session in the target repo. It detects language, stack, environment workflow, and existing instruction files, asks at most four unresolved questions, and deploys provenance-stamped rules plus an `AGENTS.md`.
 
+**Find lodging for a trip:** invoke the `lodging-finder` skill. It interviews the traveler, researches local rules, searches and verifies listings, and builds a self-contained HTML report with an engine under `shared/skills/lodging-finder/scripts/`. The optional extra adds browser rendering and photo resizing: install it with `python -m pip install -e ".[lodging]"`, then check the environment with `python shared/skills/lodging-finder/scripts/lodging.py doctor`.
+
 **Reconcile drift** (`verify` reports that a harness file differs from shared): decide first, then act. Promote the change into `shared/` if it should be universal, or move it outside the block fence if harness-specific. `python -m enchiridion sync --apply` overwrites fenced content with shared, so promote intentional changes first.
 
 ## Maintenance
