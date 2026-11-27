@@ -25,9 +25,9 @@ from the page repository's root; `<page>` is the build script's `SLUG`, and
   the text unless the rule allows the case; a decimal literal stands only as
   an illustrative constant or inside a quotation.
 - Then review the page as a skeptical reader: does each verdict follow from its
-  figure, does any caption interpret, does any sentence refer forward, does any
-  number come from somewhere other than the results. With a Critic persona
-  available, run this pass through it.
+  figure, does any size question end in a verdict, does any caption interpret,
+  does any sentence refer forward, does any number come from somewhere other
+  than the results. With a Critic persona available, run this pass through it.
 - Apply the author's decisions on each finding; the review proposes and the
   author accepts or declines.
 

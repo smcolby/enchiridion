@@ -29,7 +29,7 @@ Every equation and symbol on this page shows its definition on hover and has an 
 
 ## 02 Is the test possible here? {#s02}
 
-Preconditions the main test depends on, each checked with a figure or a short statement of the check.
+An optional precondition check: whether the data supports the tests that follow, each check shown with a figure, a stat row, or a one-sentence statement. The sections from here to the implications follow the analysis, one question per section.
 
 ::: stats
 - Entities: {{ ex.entities | length }}
@@ -38,9 +38,9 @@ Preconditions the main test depends on, each checked with a figure or a short st
 
 ---
 
-## 03 Main result {#s03}
+## 03 Where does each entity fall? {#s03}
 
-How the main test works, then the figure, then one paragraph of results grouped by outcome.
+A result section. Setup: the question, what was computed, and how the figure answers it.
 
 ::: figure entity-scatter fig-main "Metric against its reference range, per entity"
 Shaded: the reference range. Filled: outside the range. Hollow: inside.
@@ -48,31 +48,31 @@ Shaded: the reference range. Filled: outside the range. Hollow: inside.
 Hover a point for its values.
 :::
 
-[Alpha]{.e-alpha} falls inside the reference range and [Beta]{.e-beta} falls below it.
+A result paragraph with no verdict, because the question asks for a position: [Alpha]{.e-alpha} falls inside the reference range and [Beta]{.e-beta} falls below it.
 
 ---
 
-## 04 Testing explanations {#s04}
+## 04 Why is beta below the range? {#s04}
 
-One or two sentences that state what the subsections test.
+A tested-explanations section, used only when an earlier result needs a cause. One or two sentences state what the subsections test.
 
 ### Explanation A {#explanation-a}
 
-Setup: the candidate explanation, why it could produce the result, what was computed, and how the figure tests it.
+Setup: the candidate cause, why it could produce the result, what was computed, and how the figure tests it.
 
 ::: figure entity-scatter fig-test-a "Candidate quantity against the z-score, per entity"
 Shaded: the reference range.
 :::
 
 ::: verdict rejected
-One verdict paragraph that reports what the figure shows, grouped by outcome.
+One verdict paragraph that reports what the figure shows, grouped by outcome. A section that asks how large an effect is ends in a result paragraph instead.
 :::
 
 ---
 
 ## 05 Implications {#s05}
 
-**A bold lead that states one recommendation.** The evidence for it from this page, in two or three sentences.
+**A bold lead that states one recommendation or consequence.** The evidence for it from this page, in two or three sentences.
 
 ---
 

@@ -10,11 +10,15 @@ description: >
 
 # Analysis report page
 
-This skill produces one standalone HTML page that reports an analysis: a
-question, the evidence, the tests of candidate explanations, and what follows.
-The page matches three earlier reports in look and structure ("Uncertain
-assays", "Uncertain uncertainties", and "Uncertain uncertainties,
-continued"). The topic is open; the structure and conventions are fixed.
+This skill produces one standalone HTML page that reports an analysis: the
+question, the setup, the evidence, and what follows. The page matches three
+earlier reports in look ("Uncertain assays", "Uncertain uncertainties", and
+"Uncertain uncertainties, continued"). The visual system, the data-bound
+build, the prose conventions, the opening and closing sections, and the
+setup, figure, and result order of each unit of evidence are fixed. The
+sections between the setup and the implications follow the analysis: a
+benchmark comparison, an ablation sweep, and a hunt for the cause of a failure
+each produce a different middle.
 
 Each page is built from a repository: Markdown prose, an equations and
 symbols file, the analysis results as JSON, and chart code. A build script
@@ -30,9 +34,9 @@ Claude's Artifact tool) can publish the same file.
 |---|---|
 | `assets/scaffold/` | A page repository to copy: renderer, reference module, build script, stylesheet, chart kit, one example figure, starter prose and reference, tests, and README and AGENTS templates |
 | `references/repository.md` | The repository layout, steps, Markdown dialect, numbers, provenance, determinism, editing, and migration |
-| `references/structure.md` | The section skeleton and what each section contains |
+| `references/structure.md` | The fixed sections, the analysis sections and their units, and what each contains |
 | `references/style.md` | Colors, type, and every component with the markup the build emits |
-| `references/editorial.md` | Rules for prose, captions, verdicts, and numbers |
+| `references/editorial.md` | Rules for prose, captions, result paragraphs, verdicts, and numbers |
 | `references/workflow.md` | Drafting, review, render and reproducibility checks, delivery, and revisions |
 | `scripts/check_page.py` | A standard-library checker for the mechanical rules |
 
@@ -42,8 +46,10 @@ Claude's Artifact tool) can publish the same file.
    upstream repository and commit when the expensive work lives elsewhere,
    and any earlier work the background links to. Ask for whichever is
    missing. Do not invent numbers.
-2. Read `references/structure.md` and outline the sections: which are
-   required, which apply to this analysis, and the one question each answers.
+2. Read `references/structure.md` and outline the page: the fixed sections,
+   then one analysis section per question the analysis answers, in the order
+   a reader needs them. Mark the units that test a candidate cause of an
+   earlier result; only those end in a verdict.
 3. Scaffold the repository: copy `assets/scaffold/` to a new directory, rename
    the project in `pyproject.toml`, the title in the README, and `SLUG` in the
    build script with its Markdown file, then run `git init`, `uv lock`, and

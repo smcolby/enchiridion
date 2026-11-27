@@ -26,18 +26,16 @@ job.
 |---|---|---|
 | 00 | Background: what prompted the analysis, links to earlier work when there is any, and the question | Yes |
 | 01 | Setup: data, model, split, the entity table, a one-sentence roadmap, and the hover sentence | Yes |
-| 02 | Preconditions: checks that the main test can work on this data, each with a figure or a short statement of the check | When the test has preconditions |
-| 03 | Main result: how the test works, its figure, and one results paragraph | Yes |
-| 04 | Tested explanations: one subsection per candidate explanation | When results need explaining |
-| 05 | Implications: bold-lead paragraphs, one recommendation each | Yes |
-| 06 | Reproducibility: the page's repository, the upstream commit, the environment, and a table of scripts | Yes |
-| 07 | Equations and symbols: the equation table, the symbol table, and the source legend | When the page uses symbols |
+| 02 onward | Analysis sections: one question each, chosen and ordered by the analysis | At least one |
+| Next | Implications: bold-lead paragraphs, one recommendation or consequence each | Yes |
+| Next | Reproducibility: the page's repository, the upstream commit, the environment, and a table of scripts | Yes |
+| Next | Equations and symbols: the equation table, the symbol table, and the source legend | When the page uses symbols |
 | A | Appendix: supporting tables too long for the main text | Optional |
 
-Renumber the steps when a section is dropped, so they run without gaps, and
-update every section link and the hover sentence to match. Section ids
-should match the step numbers (`s02` for step 02).
-Subsections are `<h3>`, with an id when anything links to them.
+Steps run without gaps. When a section is added or removed, renumber the
+steps and update every section link and the hover sentence to match. Section
+ids match the step numbers (`s02` for step 02). Subsections are `<h3>`, with
+an id when anything links to them.
 
 ## Setup section
 
@@ -52,26 +50,48 @@ Subsections are `<h3>`, with an id when anything links to them.
   symbols reference (section NN). Clicking a symbol jumps to its entry." Use
   the reference section's number, linked to `#reference`.
 
-## A tested explanation
+## Analysis sections
 
-Each subsection of the tested-explanations section has three parts in order:
+The sections between the setup and the implications answer the questions the
+analysis asks, one question per section, and each depends only on the
+sections before it. Common kinds:
 
-1. A setup paragraph: the candidate explanation, why it could produce the
-   result, what was computed, and how the figure tests it. Construction details
-   of the figure belong here.
-2. The figure.
-3. A verdict paragraph that opens with a verdict span
+- A precondition check: whether the data supports a later test. It comes
+  before that test.
+- A result: a measurement, comparison, decomposition, sensitivity check, or
+  sweep.
+- Tested explanations: one subsection per candidate cause of an earlier
+  result.
+
+A section with several parts uses `<h3>` subsections and opens with one or
+two sentences that state what the subsections ask. Put subsections that end
+in verdicts and subsections that report a size in separate sections, so no
+subsection reads as missing its verdict.
+
+## Analysis units
+
+The evidence in every analysis section or subsection comes in units of three
+parts, in order:
+
+1. A setup paragraph: the question, what was computed, and how the figure
+   answers it. Construction details of the figure belong here. For a tested
+   explanation, the setup states the candidate and why it could produce the
+   result.
+2. The figure. A precondition check with no figure uses a stat row or a
+   one-sentence statement of the check instead.
+3. A result paragraph that reports what the figure shows. For a tested
+   explanation, it is a verdict paragraph that opens with a verdict span
    (`<span class="verdict rejected">Rejected.</span>`, `partial`, or
-   `accepted`) and reports what the figure shows.
+   `accepted`).
 
-A second results paragraph is allowed only when the author approves it for that
-subsection. The section opens with one or two sentences that state what the
-subsections test.
+A second result paragraph is allowed only when the author approves it for that
+unit.
 
 ## Implications
 
-Each paragraph opens with a bold sentence that states one recommendation,
-followed by the evidence for it from this page in two or three sentences.
+Each paragraph opens with a bold sentence that states one recommendation or
+consequence, followed by the evidence for it from this page in two or three
+sentences.
 
 ## Reproducibility
 

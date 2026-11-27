@@ -40,14 +40,19 @@ the minimum.
 - How the figure was built belongs in the setup paragraph before it.
 - Give every figure a title that states what is plotted against what.
 
-## Verdicts
+## Results and verdicts
 
-- Each tested explanation ends in one verdict: Rejected, Partial, or Accepted.
+- A result paragraph states what the figure shows, grouped by outcome, and
+  stops. It does not restate the setup.
+- A verdict answers a yes or no question: does a candidate cause account for
+  an earlier result? Only a tested explanation ends in one, and each ends in
+  exactly one: Rejected, Partial, or Accepted.
 - Rejected: the figure shows the explanation does not account for the result.
   Partial: it accounts for some cases or part of the effect. Accepted: it
   accounts for the result.
-- The verdict paragraph states what the figure shows, grouped by outcome, and
-  stops. It does not restate the setup.
+- A question about size (how large, how much of, how it changes with a
+  setting) ends in a result paragraph that gives the size, with no verdict.
+  An estimate that could only be marked Partial is a size question.
 
 ## Mechanics
 
