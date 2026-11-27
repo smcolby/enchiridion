@@ -13,7 +13,7 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 
-from . import registry, sync
+from . import registry, sync, vendor
 from .diagnostics import Status
 from .live import collect_harness_wiring, inspect_generated, inspect_symlink
 
@@ -232,8 +232,13 @@ def inspect_skills(errors: list, warnings: list):
         console.print("\n  [dim]no skills detected[/dim]")
         return
 
-    # Check registered skills across harnesses while treating others as local
-    registry_skills = set(registry.skills())
+    # Check shared and vendored skills across harnesses while treating others as local
+    try:
+        registry_skills = registry.skill_sources()
+    except ValueError as error:
+        errors.append(str(error))
+        console.print(f"\n  {_s_err(str(error))}")
+        registry_skills = {}
 
     for skill_name, by_harness in sorted(skills.items()):
         console.print(f"\n  [bold cyan]{skill_name}[/bold cyan]")
@@ -252,7 +257,7 @@ def inspect_skills(errors: list, warnings: list):
 
             # Compare registered skills with bootstrap's expected links
             if is_registry_skill:
-                source = REPO / "shared/skills" / skill_name
+                source = registry_skills[skill_name]
                 result = inspect_symlink(source, path)
                 if result.status is Status.OK:
                     _harness_row(harness, _s_ok(short(path), f"→ {short(source)}"))
@@ -286,6 +291,29 @@ def inspect_skills(errors: list, warnings: list):
         elif diagnostic.status is Status.WARNING:
             warnings.append(diagnostic.summary)
             console.print(f"  {_s_warn(diagnostic.summary)}")
+
+
+def inspect_vendors(errors: list, warnings: list):
+    """Report each vendored submodule's pinned release and checkout state."""
+    _section("VENDORS")
+    configs = registry.vendors()
+    if not configs:
+        console.print("\n  [dim]no vendors declared[/dim]")
+        return
+    for name, config in configs.items():
+        path = config["path"]
+        state = vendor.pin_state(REPO, path)
+        if state is vendor.PinState.PINNED:
+            pinned = vendor.current_ref(REPO / path)
+            console.print(f"  {_s_ok(name, f'{path} @ {pinned}')}")
+            continue
+        message = f"vendor '{name}': {state}; run git submodule update --init -- {path}"
+        if state is vendor.PinState.UNINITIALIZED:
+            warnings.append(message)
+            console.print(f"  {_s_warn(message)}")
+            continue
+        errors.append(message)
+        console.print(f"  {_s_err(message)}")
 
 
 def inspect_models(errors: list, warnings: list):
@@ -457,6 +485,7 @@ def main() -> None:
     inspect_agents(errors, warnings)
     inspect_rules(errors, warnings)
     inspect_skills(errors, warnings)
+    inspect_vendors(errors, warnings)
     inspect_models(errors, warnings)
     inspect_harness_wiring(errors, warnings)
     inspect_generated_drift(warnings)

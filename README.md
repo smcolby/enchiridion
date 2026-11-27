@@ -51,6 +51,7 @@ shared/        canonical content
   skills/      playbooks and the generated rules router, symlinked into every harness
   seeds/       repo archetypes: AGENTS.md template, gate configs, rule selection
   models/      shared model-provider configs
+vendor/        upstream skill collections pinned as git submodules, wired like shared skills
 harnesses/     per-harness instructions, configs, rendered agents, and native rules
 patterns/      design patterns plus the atomic rule source template
 enchiridion/   installable package: CLI, state plans, renderers, and evaluators
@@ -69,6 +70,8 @@ Activate a Python 3.11+ environment using the manager appropriate to the machine
 | `python -m enchiridion bootstrap` | Install or repair live harness wiring |
 | `python -m enchiridion doctor` | Inspect tracked and live state without mutation |
 | `python -m enchiridion harness remove <name>` | Unwire and archive one registered harness |
+| `python -m enchiridion vendor status` | Compare each vendored collection's pinned release with upstream |
+| `python -m enchiridion vendor update <name>` | Move one vendored collection to a newer release for review |
 | `python -m enchiridion rules render` | Render canonical rules into a native harness format |
 | `python -m enchiridion rules audit` | Validate and inventory atomic canonical sources |
 | `python -m enchiridion eval` | Estimate, run, score, calibrate, or trial counterfactual treatments |
@@ -100,6 +103,15 @@ python -m enchiridion bootstrap --skill <name>
 ```
 Edits to existing skills are live instantly because symlinks point at the source.
 
+**Add or update a vendored skill collection:**
+```bash
+git submodule add <url> vendor/<name>         # then check out a release tag
+$EDITOR tools/harnesses.toml                  # [vendors.<name>]: path, skills_glob, exclude
+python -m enchiridion bootstrap
+python -m enchiridion vendor update <name>    # later: fetch the newest tag and print the diff
+```
+Vendored skills deploy under their frontmatter `name`, so an upstream directory such as `uniprot_database` links as `uniprot-database`. They are read-only: to change one, copy it into `shared/skills/` under a different name and add the upstream name to `exclude`. The submodule commit is the pin, so an upstream release reaches the harnesses only after you review and commit the pointer bump.
+
 **Add or update a persona:**
 ```bash
 $EDITOR shared/agents/<name>.md
@@ -123,6 +135,7 @@ Personas carry stance only. Procedure belongs in a playbook, and conventions bel
 | Atomic doctrine and rule map | `python -m enchiridion rules audit --write-audit` | Before evaluator changes or after source restructuring |
 | Live topology: wiring, symlinks, rules, drift | `python -m enchiridion doctor` | When things feel off |
 | Content rot: stale rules, pins, redundancy | `catalog-audit` skill | On schedule and after model or stack upgrades |
+| Vendored skill releases | `python -m enchiridion vendor status` | During catalog audits |
 
 Two standing habits keep the catalog evidence-based: corrections made twice get captured as rule directives (the capture nudge in doctrine), and external content enters only through `catalog-ingest`.
 
@@ -136,7 +149,7 @@ git clone git@github.com:smcolby/enchiridion.git ~/repos/enchiridion
 cd ~/repos/enchiridion
 # Activate the Python 3.11+ environment appropriate to this machine
 python -m pip install -e ".[dev]"
-python -m enchiridion bootstrap
+python -m enchiridion bootstrap   # also initializes vendored submodules
 python -m pre_commit install --hook-type pre-commit --hook-type commit-msg
 ```
 

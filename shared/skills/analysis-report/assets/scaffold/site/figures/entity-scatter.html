@@ -1,0 +1,6 @@
+<div class="chart-panel">
+  <div class="chart-title">{{ title }}</div>
+  <canvas id="{{ id }}" height="260" role="img" aria-label="{{ title | striptags }}"></canvas>
+  <div class="chart-tags">{% for e in entities %}<span class="tag dot e-{{ e.key }}">{{ e.label }}</span>{% if not loop.last %} {% endif %}{% endfor %}</div>
+  {{ guide }}
+</div>

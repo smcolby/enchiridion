@@ -14,6 +14,8 @@ skills = [
     "repo-seed",
     "scihub",
     "blog-to-zenodo",
+    "raw-develop",
+    "analysis-report",
     "lodging-finder",
 ]
 
@@ -22,6 +24,13 @@ doctrine_token_ceiling = 2500
 
 # Warn when rules or skills exceed this age without a commit
 stale_months = 12
+
+# Link upstream skill collections pinned by a git submodule; each skill is
+# wired under its frontmatter name, and excluded names are skipped
+[vendors.science-skills]
+path = "vendor/science-skills"
+skills_glob = "skills/*"
+exclude = ["workflow-skill-creator", "predictingthepast"]
 
 [harnesses.pi]
 root = "~/.pi/agent"

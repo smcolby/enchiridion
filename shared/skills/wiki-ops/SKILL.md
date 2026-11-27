@@ -1,208 +1,95 @@
 ---
 name: wiki-ops
 description: >
-  LLM wiki operations: ingest raw sources into structured wiki pages, query the
-  wiki with synthesized answers, and lint for stale/orphaned content. Use when
-  working inside an llm-wiki project directory — for ingest ("process this
-  source", "add this to the wiki"), query ("what does the wiki say about X"),
-  or maintenance ("lint the wiki", "find orphan pages").
+  Operate an LLM-maintained wiki repo (wiki/, index.md, AGENTS.md,
+  tools/check-wiki.py): ingest a source, answer from the wiki, or audit it.
+  Use when working in such a repo or when asked to ingest, add a source,
+  query the wiki, lint it, or find missing ingests.
 ---
 
-# Wiki Ops
+# Wiki ops
 
-Universal workflow skill for LLM-maintained wikis. The per-wiki `AGENTS.md`
-holds domain context; this skill holds the operational procedures. The wiki
-repo path is provided by the user or inferred from the working directory.
+The repo's `AGENTS.md` and `tools/` are authoritative for page format, tags,
+index layout, and checks. This skill holds the procedure and the evidence
+rules only. If they disagree, the repo wins; do not restate repo conventions
+here.
 
----
+## Boot
 
-## Boot (run at session start)
+1. Find the wiki root: the working directory if it holds `AGENTS.md`,
+   `index.md`, and `wiki/`; otherwise a path the user gives. Installed wikis
+   may also be symlinked beside this skill, in the skills directory it was
+   loaded from (the parent of `wiki-ops/`); accept a symlink target only if
+   it passes the same test. Never guess a path.
+2. Read `AGENTS.md`, `index.md`, and `git log -5`.
+3. Run `python3 tools/check-wiki.py` and note the baseline, so you can tell
+   your failures and advisories from existing ones.
 
-1. Read `index.md` — orient to existing wiki content and page count
-2. Read the last entry of `log.md` — check what was done most recently
+## Evidence rules
 
----
+1. **Provenance.** Every claim on an entity or concept page links the source
+   page it came from. A URL or repository cited in a page body needs a source
+   page, or an Open Question saying it has none.
+2. **Quote bytes.** Fetch to disk (`curl`, raw files, API JSON) and quote from
+   that. Summarizing fetchers paraphrase; never put their output in quotation
+   marks.
+3. **Say what was read.** The source page names what was and was not read
+   (login walls, 403s, linked posts left out). Unread material is listed, not
+   implied.
+4. **Contradictions need a full read.** Flag with `> ⚠️ Contradiction:` and
+   cite both pages. Before flagging, confirm the other source says what you
+   think; a flag from a partial read is often wrong. Never resolve one
+   silently, and fix flags you find wrong.
+5. **Numbers.** When a page states a count, date, or amount, grep the wiki for
+   the same quantity and flag any mismatch.
+6. **Links must be supported.** Link a page only if the linking page's own
+   text discusses the target. No "related" see-also entries. Links are
+   two-way: when a source cites an entity or concept, add the source to that
+   page.
+7. **Classify by subject.** Pick tags with the repo's vocabulary glosses,
+   applied to what the page's claims are about, never to the kind of document
+   that supplied them. A new facet changes the vocabulary, its gloss, and any
+   display config in the same commit as the page that needs it.
 
-## Ingest workflow
+## Ingest (one source unit at a time)
 
-Triggered by: "ingest this", "add this source", "process [file/URL]"
+A unit is one page, post, or repository. The checker reads the working tree,
+so finish and commit a unit before starting the next; never write several
+units' pages and then split the commit.
 
-### Steps
+1. Fetch the source to disk and read it.
+2. Write the source page per `AGENTS.md`.
+3. For each entity or concept it touches, read the page, integrate the new
+   claims with a link back to the source, and bump `updated:`. Create an
+   entity only when the source names it as a subject; a hub entity links every
+   source about it.
+4. Update `overview.md` (open questions, navigation) and `index.md` (entry and
+   page count).
+5. Run the checker; fix failures. Commit with a subject naming the source and
+   a body listing the pages touched and any contradiction flagged.
 
-**Read the source**
-- If a file path: use the Read tool
-- If a URL: use WebFetch
-- If a repository: read `README.md`, key source files, and any `docs/` directory;
-  fetch multiple files in parallel when there are 3 or more
+When the user has authorized a queue, do not stop for takeaways between
+sources; report them at the end. Ask about emphasis only for a single source.
 
-**Discuss with user (interactive)**
-- Summarize the 3–5 most important takeaways
-- Ask: "Anything you want to emphasize or de-emphasize before I write the pages?"
-- Note any contradictions with existing wiki content you spotted while reading
+## Query
 
-**Write the source summary page**
-- Path: `wiki/sources/<slug>.md`
-- Frontmatter: `tags: [source]`, `created`, `updated`, `sources: 1`
-- Sections: Summary, Key Takeaways, Cross-references, Raw Source
+Search `index.md` and `grep -r wiki/`, read the top pages, answer with
+`[[page]]` citations, and say what the wiki does not cover. Save an answer as
+a page only if asked.
 
-**Update entity and concept pages (run in parallel)**
-- For each entity or concept touched by the source:
-  - If the page exists: read it, then edit to integrate new information;
-    note any contradiction with existing claims using a `> ⚠️ Contradiction:` blockquote
-  - If the page doesn't exist: create it with the standard frontmatter
-- Update pages in parallel via the harness's subagent mechanism (concurrency ~4)
-  when there are 3 or more independent updates
+## Audit
 
-**Update `wiki/overview.md`**
-- Add the new source to the source count
-- Revise the Summary if the new source shifts the overall picture
-- Add/update any Open Questions the source raises or answers
+1. Run the checker. Gate failures first.
+2. Coverage: list URLs, domains, repositories, and `raw/` files that pages cite
+   or hold and that no source page covers. Report as missing ingests.
+3. Links: unlinked mentions and one-way links. When using per-page agents to
+   suggest links, keep only suggestions where the target is named in the
+   page's text; discard topical ones.
+4. Contradictions: `grep -r "⚠️ Contradiction" wiki/`, then recheck each
+   against its sources.
+5. Report grouped by kind and ask which to fix. One commit per kind.
 
-**Update `index.md`**
-- Add an entry for each new page created (link + one-line description)
-- Update the entry for any existing page that changed significantly
+## Wrap-up
 
-**Append to `log.md`**
-- Format: `## [YYYY-MM-DD] ingest | <source title>`
-- Include: pages created (N), pages updated (N), any contradictions flagged
-
----
-
-## Query workflow
-
-Triggered by: direct questions about wiki content
-
-### Steps
-
-1. Search for relevant pages using Bash (`grep -r "<terms>" wiki/`) or by reading
-   `index.md` and navigating to candidate pages
-2. Read the top 2–3 pages in full if the index is insufficient
-3. Synthesize an answer with `[[page]]` citations
-4. Ask: "Should I save this as a wiki page?" — if yes, write to an appropriate
-   path (e.g., `wiki/concepts/` or a new `wiki/analyses/` subdirectory)
-5. If saved: update `index.md` and append to `log.md` as
-   `## [YYYY-MM-DD] query | <question summary>`
-
----
-
-## Lint workflow
-
-Triggered by: "lint the wiki", "health check", "find orphan pages"
-
-### Steps
-
-1. Run the following analysis via Bash:
-
-```javascript
-// Save as a temp file and run with: node /tmp/wiki-lint.mjs
-import { readFileSync, readdirSync, statSync } from 'fs';
-import { join, basename, extname } from 'path';
-
-function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(e =>
-    e.isDirectory() ? walk(join(dir, e.name)) : join(dir, e.name)
-  );
-}
-
-const pages = walk('wiki').filter(f => f.endsWith('.md'));
-const allSlugs = new Set(pages.map(f => basename(f, '.md')));
-
-const report = pages.map(f => {
-  const content = readFileSync(f, 'utf8');
-  const outbound = [...content.matchAll(/\[\[([^\]]+)\]\]/g)].map(m => m[1]);
-  const broken = outbound.filter(s => !allSlugs.has(s.toLowerCase().replace(/ /g, '-')));
-  const isOrphan = !pages.some(other => {
-    if (other === f) return false;
-    return readFileSync(other, 'utf8').includes(`[[${basename(f, '.md')}]]`);
-  });
-  return { file: f, outbound: outbound.length, broken, orphan: isOrphan };
-});
-
-console.log('=== broken links ===');
-report.filter(r => r.broken.length).forEach(r =>
-  console.log(`${r.file}: broken → ${r.broken.join(', ')}`)
-);
-console.log('\n=== orphan pages (no inbound links) ===');
-report.filter(r => r.orphan && !r.file.includes('overview') && !r.file.includes('index'))
-  .forEach(r => console.log(r.file));
-console.log('\n=== pages with no outbound links ===');
-report.filter(r => r.outbound === 0).forEach(r => console.log(r.file));
-```
-
-2. Search for contradiction markers: `grep -r "Contradiction\|⚠️" wiki/`
-3. Check `index.md` for pages not listed: diff index entries against
-   `find wiki -name "*.md"` output
-4. Report findings grouped by: broken links, orphans, contradictions, index gaps
-5. Ask user which issues to fix automatically vs. flag for human review
-6. Append to `log.md` as `## [YYYY-MM-DD] lint | N issues found, N fixed`
-
----
-
-## index.md format
-
-The index is organized by category. Each entry is one line:
-
-```markdown
-## Entities
-- [[entity-slug]] — one-line description
-
-## Concepts
-- [[concept-slug]] — one-line description
-
-## Sources
-- [[source-slug]] — Title (YYYY-MM-DD ingested)
-
-## Analyses
-- [[analysis-slug]] — question or topic this page addresses
-```
-
-Update the index on every ingest and every time a query result is saved as a page.
-
----
-
-## log.md format
-
-Append-only. One `##` entry per operation. Parseable with:
-
-```bash
-grep "^## \[" log.md | tail -10   # last 10 operations
-grep "ingest" log.md               # all ingests
-```
-
-Entry format:
-```markdown
-## [YYYY-MM-DD] ingest | Source Title
-- Pages created: N (list them)
-- Pages updated: N (list them)
-- Contradictions flagged: N
-```
-
----
-
-## Wrap-up (mandatory after every ingest)
-
-Before ending any session that created or modified wiki pages:
-
-1. **Verify page count** — must match `index.md` header:
-   ```bash
-   find wiki -name "*.md" | wc -l   # must equal "Pages: N" in index.md
-   ```
-2. **Update `index.md`** — correct the `Pages:` count and add entries for any
-   new pages under the appropriate section header
-3. **Append to `log.md`** — one `##` entry per ingest/operation performed
-4. **Commit** — the user may ask for atomic commits; group by logical ingest unit
-
-Do not skip these steps even if the user has not asked for them. The index header
-comment says "Updated by wiki-ops on every ingest" — honour it on every ingest.
-
----
-
-## Conventions
-
-- Never modify files in `raw/` — read only
-- Prefer updating an existing page over creating a new one for minor new info
-- Flag contradictions inline with `> ⚠️ Contradiction: <description>` rather than
-  silently overwriting the old claim
-- Keep source pages lean (summary + citations); put synthesis on entity/concept pages
-- When unsure whether to create a new page, err toward updating the overview and
-  adding an Open Question — let the wiki grow organically
+Checker passes, every edited page has a current `updated:`, and the working
+tree is clean. Push only when asked.

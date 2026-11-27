@@ -11,10 +11,11 @@ repos:
     hooks:
       - id: pyright
 
-        # Install pytest, Hypothesis, and Plotly so rule exemplars and the
-        # scihub and Ghost engines import cleanly, plus Playwright and Pillow
-        # for the lodging-finder engine
-        additional_dependencies: [rich, pyyaml, pytest, hypothesis, plotly, kaleido, playwright, pillow]
+        # Install pytest, Hypothesis, Plotly, and the raw-develop, analysis-report, and
+        # lodging extras so rule exemplars, the scihub, Ghost, raw-develop, and
+        # lodging-finder engines, and the analysis-report scaffold import cleanly
+        additional_dependencies:
+          [rich, pyyaml, pytest, hypothesis, plotly, kaleido, numpy, pillow, rawpy, scipy, jinja2, markdown, playwright]
 
   - repo: local
     hooks:

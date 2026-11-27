@@ -25,6 +25,20 @@ dev = [
     "ruff>=0.15.16",
 ]
 
+# darktable sidecar and RAW analysis engine behind the raw-develop skill
+raw-develop = [
+    "numpy>=2.0",
+    "pillow>=11.0",
+    "rawpy>=0.22",
+    "scipy>=1.12",
+]
+
+# Markdown and template rendering behind the analysis-report page scaffold
+analysis-report = [
+    "jinja2>=3.1",
+    "markdown>=3.8",
+]
+
 # Browser rendering and photo resizing for the lodging-finder skill
 lodging = [
     "pillow>=10",
@@ -37,6 +51,9 @@ packages = ["enchiridion"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+
+# Leave pinned upstream code to its maintainers
+extend-exclude = ["vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "PTH", "PT", "S", "D"]
@@ -64,7 +81,17 @@ include = ["enchiridion"]
 # Resolve the lodging-finder engine package the way its entry script does
 extraPaths = ["shared/skills/lodging-finder/scripts"]
 
+# Resolve the analysis-report scaffold's modules from its own src directory
+executionEnvironments = [
+    { root = "shared/skills/analysis-report/assets/scaffold", extraPaths = [
+        "shared/skills/analysis-report/assets/scaffold/src",
+    ] },
+]
+
 [tool.pytest.ini_options]
 
 # Import the lodging-finder engine package without installing it
 pythonpath = ["shared/skills/lodging-finder/scripts"]
+
+# Skill scaffolds carry their own test suites, run in the environments they create
+addopts = ["--ignore-glob=shared/skills/*/assets/*"]

@@ -1,0 +1,48 @@
+# Entities, equations, and symbols for the reference section and the page's hover definitions
+# Equation sides: {x_i} is a linked symbol, _{...} and ^{...} are sub- and superscripts, frac{A}{B} a fraction
+# Text fields are inline Markdown and can quote results with Jinja, as the prose does
+# Write every value single-quoted on one line, and write a literal quote as two ('it''s')
+
+entities:
+  - key: 'alpha'
+    label: 'Alpha'
+    color: 'cyan'
+    description: 'One-line description of Alpha'
+  - key: 'beta'
+    label: 'Beta'
+    color: 'orange'
+    description: 'One-line description of Beta'
+
+sources:
+  'Measured': 'values come from the assays.'
+  'Computed': 'values are calculated from other quantities.'
+  'Notation': 'entries are defined constants, indices, and functions.'
+
+equations:
+  - group: 'Metric'
+  - id: 'eq-metric'
+    label: 'The metric of one entity'
+    lhs: '{m}'
+    op: '='
+    rhs: 'f({x_i})'
+
+symbols:
+  - group: 'Per-compound quantities'
+  - symbol: 'x_i'
+    keys: ['x', 'x_i']
+    meaning: 'Measured value of compound `i`'
+    source: 'Measured'
+  - symbol: 'i'
+    keys: ['i']
+    meaning: 'Index over compounds'
+    source: 'Notation'
+  - symbol: 'n'
+    keys: ['n']
+    meaning: 'Number of compounds for an entity'
+    source: 'Measured'
+    default: '{{ ex.entities.values() | map(attribute="n") | min }} to {{ ex.entities.values() | map(attribute="n") | max }}'
+  - group: 'Metric'
+  - symbol: 'm'
+    keys: ['m']
+    meaning: 'The metric of one entity'
+    source: 'Computed'

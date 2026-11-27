@@ -66,6 +66,8 @@ measurement belongs. Match on the quoted phrasing, not on the intent.
 
 Avoid the overused-AI register: `delve`, `tapestry`, `beacon`, `testament`, `symphony`, `pivotal`, `landscape`, `realm`, `navigate` (figurative), `leverage` (as a verb), `seamless`, and similar inflated words. Choose the plain term.
 
+Do not use these words as figurative or filler verbs and qualifiers: `own` (including "its own X"), `never`, `decide(s)`, `get(s)`/`got`, `carry`/`carries`, `sit(s)`/`sat`, `lack(s)`, `keep(s)`/`kept`, `hold(s)`/`held`, `set(s)`, `name(s)`/`named`, `take(s)`/`took`/`taken`, `alone`. Write the literal verb or condition instead: "contains", "returns", "is stored in", "has no", "is called", "requires", "only", "does not". Replace `either`, `neither`, and `both` with the things they refer to. Code identifiers (`set()`, `get`), quotations, and technical terms (a mathematical set) are exempt.
+
 ## Anti-hallucination
 
 | Banned | Correct |
@@ -88,6 +90,9 @@ Avoid the overused-AI register: `delve`, `tapestry`, `beacon`, `testament`, `sym
 | `checking which one carries signal on its own before testing any combination` | `we tested each individually before any combination` |
 | `the winner, shown above the dashed line for scale` | `the winner, shown above the dashed line for reference` |
 | `delve into the data` | `examine the data` |
+| `the config sits in its own file and carries the defaults` | `the config file is config.toml and contains the defaults` |
+| `both approaches lack a cache` / `neither parser holds state` | `lxml and html5lib have no cache` / `the lxml and html5lib parsers are stateless` |
+| `the flag decides which backend gets the request` | `the flag selects the backend that receives the request` |
 | `select both types jointly` | `jointly select both types` |
 | `dose-responsing the deck` | `running a dose-response on the deck` |
 | `From iteration 1 onward each round` | `From iteration 1 onward, each round` |
