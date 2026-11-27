@@ -1,0 +1,132 @@
+# Visual style
+
+All values live in the scaffold's `site/style.css` and
+`site/js/00-chart-kit.js`. This file explains them and gives the markup the
+build emits for each component; `references/repository.md` gives the Markdown
+source of each. Use the tokens, not raw colors.
+
+## Theme
+
+The page is dark by default with the Dracula palette. A light variant uses
+Alucard, Dracula's light palette, and applies when the reader's system prefers
+light or the root element has `data-theme="light"`. Setting
+`data-theme="dark"` on `<html>` pins the dark theme.
+
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `--bg` | `#282a36` | `#fffbeb` | Page background |
+| `--bg-deep` | `#21222c` | `#f6f1dc` | Figure panels, callouts, equation table |
+| `--bg-card` | `#313345` | `#efe9d1` | Stat boxes, control strips |
+| `--bg-current` | `#44475a` | `#e4dfcb` | Code and chip background, rules, grid lines |
+| `--fg` | `#f8f8f2` | `#1f1f1f` | Body text |
+| `--comment` | `#6272a4` | `#635d97` | Subtitle, captions, legends, axis labels |
+| `--muted` | `#9aa5ce` | `#6c664b` | Tooltip hints, the Notation badge |
+| `--purple` | `#bd93f9` | `#644ac9` | Title, links, emphasis, default callout |
+| `--cyan` | `#8be9fd` | `#036a96` | Section headings |
+| `--green` | `#50fa7b` | `#14710a` | Code text, equations, finding callouts, accepted verdicts |
+| `--yellow` | `#f1fa8c` | `#846e15` | Partial verdicts, slider values |
+| `--red` | `#ff5555` | `#cb3a2a` | Rejected verdicts |
+| `--orange`, `--pink` | `#ffb86c`, `#ff79c6` | `#a34d14`, `#a3144d` | Entity and series colors |
+
+Entity colors come from the accent tokens. Give each entity one token and use
+it for its chip and its marks in every figure. Every accent is available, plus
+`fg` and `muted`, so up to nine entities fit; the chip background separates an
+entity in green or red from a verdict in the same color. Use orange, pink,
+cyan, purple, `muted`, and `fg` first, and the verdict colors (green, yellow,
+red) after those.
+
+## Type and layout
+
+- System fonts only: `--sans` for text, `--mono` for code, labels, and tables.
+  No web fonts.
+- Body 17px with line height 1.65, in a 740px column with a 16px minimum side
+  gutter. The page must not scroll sideways at phone width; wrap wide tables in
+  `.table-wrap`.
+- Headings: `h1` 2rem purple, `h2` 1.35rem cyan with a mono step number,
+  `h3` 1.05rem in the text color. Headings use sentence case.
+
+## Components
+
+**Figure panel.** Title, figure, then optional chips, legend, and caption. The
+canvas height attribute gives its drawn height; `aria-label` describes the
+figure for screen readers. The figure directive's body becomes the
+`.chart-caption` blocks; chips, a swatch legend, and controls belong in the
+figure's partial.
+
+```html
+<div class="chart-panel">
+  <div class="chart-title">What is plotted against what</div>
+  <canvas id="fig-x" height="280" role="img" aria-label="Plain description of the figure"></canvas>
+  <div class="chart-tags"><span class="tag dot e-alpha">Alpha</span></div>
+  <div class="chart-legend">Shaded: the reference range. Filled: outside it.</div>
+  <div class="chart-caption">x: the quantity on the horizontal axis.</div>
+</div>
+```
+
+**Entity chip.** `<span class="tag dot e-KEY">Label</span>`. The `entities`
+list in `content/reference.yaml` gives each key, label, and color token; the
+build writes the chip colors and the `ENTITIES` array the figures read.
+
+**Verdict.** `<span class="verdict rejected">Rejected.</span>`, with
+`partial` (yellow) and `accepted` (green) as the other values.
+
+**Callout.** For a derivation or aside a reader may skip:
+
+```html
+<div class="callout">
+  <div class="callout-label">Short label</div>
+  <p>Body.</p>
+</div>
+```
+
+Add `finding` to the class for a green callout that states a result.
+
+**Stat boxes.** A row of labeled values, for a few headline numbers or values a
+control updates. A value that a script fills in starts as a lone `&mdash;`,
+which the checker allows:
+
+```html
+<div class="stats-row">
+  <div class="stat-box"><div class="stat-label">Label</div><div class="stat-value">0.42</div></div>
+</div>
+```
+
+**Controls.** For interactive figures: a `.controls` grid of `.ctl` blocks,
+each a `<label>` with an `<output>` and a range input, and `.seg` button
+groups with `aria-pressed`.
+
+**Tables.** Wrap in `<div class="table-wrap">`. Right-align numeric columns
+with `class="num"`.
+
+**Source badges.** In the symbol table and its legend:
+`<span class="src src-measured">Measured</span>`, with `predicted`,
+`computed`, `literature`, `simulated`, `toy`, and `notation`. Fitted
+parameters use `computed`.
+
+**Subscripts.** Write `x_i` in prose code spans, which the build renders as
+`x<sub>i</sub>`, and in canvas text, which `subText` draws as a subscript.
+Write `x<sub>i</sub>` in partials and tooltip HTML. Symbol-table keys use the
+`x_i` form.
+
+## Figures
+
+Draw figures on `<canvas>` with the chart kit in `site/js/00-chart-kit.js`,
+from the results in `BUNDLE`:
+
+- `figure(id, draw)` registers a figure; `draw(ctx, W, pts)` paints it at
+  width `W` and pushes `{x, y, html}` hover points into `pts`. The hover
+  tooltip shows the text before the first `&emsp;` as a heading and each later
+  field on a separate row.
+- `frame(ctx, box, xRange, yRange, xTitle, yTitle, opts)` draws the grid,
+  ticks, and axis titles and returns the scales `xS` and `yS`. Axis titles
+  accept `_x` subscripts.
+- `shadeRange`, `marker` (filled, hollow, or half), `alpha`, and `colorOf`
+  cover the common marks.
+- Read colors from `C` (filled from the tokens), not from literal colors, so
+  figures redraw correctly when the theme changes.
+- Format a value drawn on the canvas with `fixed(v, d)` or `pct(v, d)`, which
+  round as the prose filters do.
+
+Use consistent marks across a page: one color per entity, filled markers for
+the flagged state, hollow for the unflagged state, half-filled when replicates
+disagree, and a neutral shaded band for a reference range.

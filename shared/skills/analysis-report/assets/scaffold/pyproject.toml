@@ -1,0 +1,43 @@
+[project]
+name = "report-title"
+version = "0.0.0"
+description = "Source, analysis, and build for one report page"
+requires-python = ">=3.12"
+dependencies = [
+    "jinja2==3.1.6",
+    "markdown==3.11.4",
+    "pyyaml==6.0.4",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.6"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "run", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "N", "PTH", "D", "PT"]
+
+# Steps import src modules after putting src on the path
+ignore = ["E402"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+
+# Step files start with their run-order number
+"run/*.py" = ["N999"]
+
+# Test names state the behavior they check
+"tests/*.py" = ["D"]
+
+[tool.pytest.ini_options]
+addopts = "-q --doctest-modules"
+testpaths = ["tests", "src"]
+pythonpath = ["src"]
