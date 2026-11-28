@@ -130,15 +130,33 @@ if [ -n "$ctx_pct" ]; then
     parts+=("${cc}${I_CTX} ${bar} ${ctx_str}${R}")
 fi
 
-# Add available quota buckets from remaining_fraction or used_percentage
-quota_rows=$(printf '%s' "$input" | jq -r '
-    (.quota // {}) | to_entries[]
-    | select(.value | type == "object")
-    | if .value.remaining_fraction != null then
-        "\(.key)\t\((1 - .value.remaining_fraction) * 100)"
-      elif .value.used_percentage != null then
-        "\(.key)\t\(.value.used_percentage)"
-      else empty end
+# Add active model pool quota buckets from remaining_fraction or used_percentage
+model_lower=$(printf '%s' "$raw_model" | tr '[:upper:]' '[:lower:]')
+model_family="${model_lower%% *}"
+quota_pool=""
+if [ -n "$model_lower" ]; then
+    case "$model_lower" in
+        *gemini*) quota_pool="gemini" ;;
+        *)        quota_pool="3p" ;;
+    esac
+fi
+
+quota_rows=$(printf '%s' "$input" | jq -r --arg family "$model_family" --arg pool "$quota_pool" '
+    [
+        (.quota // {}) | to_entries[]
+        | select(.value | type == "object")
+        | if .value.remaining_fraction != null then
+            {key: .key, used: ((1 - .value.remaining_fraction) * 100)}
+          elif .value.used_percentage != null then
+            {key: .key, used: .value.used_percentage}
+          else empty end
+    ] as $all
+    | (if $family != "" then [$all[] | select(.key | startswith($family + "-"))] else [] end) as $by_family
+    | (if $pool != "" then [$all[] | select(.key | startswith($pool + "-"))] else [] end) as $by_pool
+    | (if ($by_family | length) > 0 then $by_family
+       elif ($by_pool | length) > 0 then $by_pool
+       else $all end)[]
+    | "\(.key)\t\(.used)"
 ')
 if [ -n "$quota_rows" ]; then
     first_quota=1

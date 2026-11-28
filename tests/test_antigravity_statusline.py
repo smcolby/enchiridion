@@ -112,3 +112,36 @@ def test_context_color_follows_warning_thresholds(
     assert result.returncode == 0
     assert expected_ansi in result.stdout
     assert "/200k" in ANSI_RE.sub("", result.stdout)
+
+
+@pytest.mark.parametrize(
+    ("model_name", "expected_5h", "expected_7d"),
+    [
+        ("Gemini 4 Neon (High)", "5h:█░░░░░ 12%", "7d:██░░░░ 34%"),
+        ("Claude Sonnet 4.6", "5h:███░░░ 50%", "7d:█████░ 80%"),
+    ],
+    ids=["gemini-pool", "third-party-pool"],
+)
+def test_quota_filters_to_active_model_pool(
+    model_name: str, expected_5h: str, expected_7d: str
+) -> None:
+    payload = json.dumps(
+        {
+            "model": {"display_name": model_name},
+            "quota": {
+                "3p-5h": {"remaining_fraction": 0.50},
+                "3p-weekly": {"remaining_fraction": 0.20},
+                "gemini-5h": {"remaining_fraction": 0.88},
+                "gemini-weekly": {"remaining_fraction": 0.66},
+            },
+        }
+    )
+
+    result = _run_statusline(payload)
+
+    assert result.returncode == 0
+    plain = ANSI_RE.sub("", result.stdout.strip())
+    assert expected_5h in plain
+    assert expected_7d in plain
+    assert plain.count("5h:") == 1
+    assert plain.count("7d:") == 1
