@@ -230,9 +230,10 @@ def _render_agent(frontmatter: dict, body: str, harness_config: dict) -> str:
     import yaml
 
     fields = harness_config.get("include_fields", ["description"])
+    meta_keys = {"filename_suffix", "include_fields"}
     rendered_frontmatter: dict = {}
     for field in fields:
-        if field in ("model", "tools"):
+        if field in harness_config and field not in meta_keys:
             rendered_frontmatter[field] = harness_config[field]
         else:
             rendered_frontmatter[field] = frontmatter[field]

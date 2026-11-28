@@ -1,0 +1,12 @@
+{
+  "allowNonWorkspaceAccess": true,
+  "model": "Gemini 4 Neon (High)",
+  "trustedWorkspaces": [
+    "__HOME__/repos"
+  ],
+  "statusLine": {
+    "type": "command",
+    "command": "bash __HOME__/.gemini/antigravity-cli/statusline.sh",
+    "enabled": true
+  }
+}
