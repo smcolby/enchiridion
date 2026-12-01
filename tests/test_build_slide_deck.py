@@ -589,6 +589,38 @@ def test_check_deck_errors_on_data_python_pptx_cannot_embed(
     assert errors == [f"Slide 1 image slide01_setup.png {problem}"]
 
 
+def _png_with_header(header: bytes) -> bytes:
+    """Build PNG bytes from a raw IHDR payload, an empty image stream, and an end chunk."""
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", header)
+        + _png_chunk(b"IDAT", zlib.compress(b""))
+        + _png_chunk(b"IEND", b"")
+    )
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        _png_with_header(struct.pack(">II", *CONTENT_SIZE) + b"\x08\x02\x00\x00\x00")[:11]
+        + b"\x06"
+        + _png_with_header(struct.pack(">II", *CONTENT_SIZE) + b"\x08\x02\x00\x00\x00")[12:],
+        _png_with_header(struct.pack(">IIBBBBB", 20000, 40000 // 3, 8, 2, 0, 0, 0)),
+    ],
+    ids=["short-ihdr-length", "decompression-bomb"],
+)
+def test_check_deck_reports_malformed_pngs_instead_of_crashing(tmp_path: Path, data: bytes) -> None:
+    pytest.importorskip("PIL")
+    root = _write_sample_deck(tmp_path)
+    _swap_image(root, "slide01_setup.png", "slide01_setup.png", data)
+
+    findings = deck.check_deck(root)
+
+    errors = [f.message for f in findings if f.level == "error"]
+    assert len(errors) == 1
+    assert errors[0].startswith("Slide 1 image slide01_setup.png cannot be decoded")
+
+
 def test_check_deck_errors_on_a_png_truncated_after_its_header(tmp_path: Path) -> None:
     pytest.importorskip("PIL")
     root = _write_sample_deck(tmp_path)
@@ -752,7 +784,7 @@ class Square:
 
 
 def build_frame(t):
-{prefix}    square = Square(x={x}, y={y}, size={size})
+{prefix}    square = Square(x={x}, y={y}, size=10)
     return (
         '{prolog}<svg xmlns="http://www.w3.org/2000/svg"{viewbox}>'
         {background}
@@ -777,7 +809,6 @@ def _write_figure(
     root: Path,
     motion: tuple[str, str] = CIRCLE,
     *,
-    size: int = 10,
     header: str = "",
     prefix: str = "",
     prolog: str = "",
@@ -794,7 +825,6 @@ def _write_figure(
         prefix=prefix,
         x=motion[0],
         y=motion[1],
-        size=size,
         prolog=prolog,
         viewbox=viewbox,
         background=fill,
@@ -1055,9 +1085,35 @@ def test_restart_image_highlights_an_ordinary_step_beside_the_restart(
 
     result = _animate(animated_deck, module, frames=24)
 
-    assert _highlighted_pixels(result.restart, column=1) < _highlighted_pixels(
-        result.restart, column=0
-    )
+    restart, step = (_highlighted_pixels(result.restart, column=c) for c in (0, 1))
+    assert 0 < step < restart
+
+
+def test_restart_image_shows_similar_panels_for_a_smooth_loop(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck, CIRCLE)
+
+    result = _animate(animated_deck, module, frames=24)
+
+    restart, step = (_highlighted_pixels(result.restart, column=c) for c in (0, 1))
+    assert step > 0
+    assert abs(restart - step) <= step / 4
+
+
+def test_restart_image_puts_the_last_frame_left_of_the_first(animated_deck: Path) -> None:
+    from PIL import Image
+
+    module = _write_figure(animated_deck, LINEAR)
+
+    result = _animate(animated_deck, module)
+
+    # The square is at x = 306.7 in the last of 3 frames and at x = 40 in the first
+    with Image.open(result.restart) as sheet:
+        rgb = sheet.convert("RGB")
+        last_panel = (rgb.getpixel((311, 111)), rgb.getpixel((45, 111)))
+        first_panel = (rgb.getpixel((496 + 45, 111)), rgb.getpixel((496 + 311, 111)))
+    bright = (0xF8, 0xF8, 0xF2)
+    assert (last_panel[0], first_panel[0]) == (bright, bright)
+    assert bright not in (last_panel[1], first_panel[1])
 
 
 def test_restart_image_highlights_nothing_for_a_still_figure(animated_deck: Path) -> None:

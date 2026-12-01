@@ -700,8 +700,8 @@ def _validate_animation_options(
         raise ValueError(f"frames must be at least 3, received {frames}")
     if not MIN_FPS <= fps <= MAX_FPS:
         raise ValueError(
-            f"fps must be between {MIN_FPS} and {MAX_FPS}, since GIF frame delays are 2 to "
-            f"65535 hundredths of a second, received {fps}"
+            f"fps must be between {MIN_FPS} and {MAX_FPS}, so each frame delay is between 2 "
+            f"and 50000 hundredths of a second, received {fps}"
         )
     if scale < 1:
         raise ValueError(f"scale must be at least 1, received {scale}")
@@ -1721,7 +1721,7 @@ def _image_problem(path: Path, header: tuple[str, tuple[int, int] | None] | None
     try:
         with Image.open(path) as image:
             image.load()
-    except (OSError, SyntaxError) as exc:
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
         return f"cannot be decoded ({exc})"
     return None
 
@@ -2005,8 +2005,8 @@ def main(argv: list[str] | None = None) -> int:
         description=(
             "Import a figure module from the deck folder, call its frame function for t in "
             "[0, 1), and write assets/png/<name>.gif, the static master assets/svg/<name>.svg, "
-            "and sample frames in dist/<name>_frames/. This runs the module's code; use it only "
-            "on decks you wrote or reviewed."
+            "and sample frames plus a restart comparison image in dist/<name>_frames/. This "
+            "runs the module's code; use it only on decks you wrote or reviewed."
         ),
     )
     p_animate.add_argument("folder", type=Path, help="Deck workspace folder")

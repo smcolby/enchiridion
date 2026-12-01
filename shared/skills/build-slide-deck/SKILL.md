@@ -84,7 +84,8 @@ distinct ideas. Wait for user approval before drawing figures.
   `dist/<name>_frames/restart.png`: the last and first frames on top, and
   below them, in magenta, the pixels that change when the loop restarts beside
   the pixels that change in an ordinary step. A smooth loop shows two similar
-  lower panels; a loop that jumps shows extra or doubled shapes on the left.
+  lower panels. A loop that jumps shows extra or doubled shapes on the left,
+  unless the artwork is meant to change in steps at that point.
   On one gradient-heavy cover, `--dither none` cut the GIF from 4.6 to 2.0 MiB
   but banded the gradients. `animate` runs the module's code, so use it only on
   decks you wrote or reviewed.
