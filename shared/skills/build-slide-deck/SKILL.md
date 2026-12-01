@@ -80,16 +80,14 @@ distinct ideas. Wait for user approval before drawing figures.
   that slide's `image` in `deck.yaml` at the `.gif`. `animate` renders at the
   viewBox size (1x by default, since GIF size grows with area), plays at
   `--fps` from 0.002 to 50, writes `build_frame(0)` as the static master in
-  `assets/svg/`, and warns when every frame is identical or when
-  `build_frame(1)` differs from `build_frame(0)`, which makes the loop jump
-  when it restarts. It also notes a sudden change at `t = 0`, which is
-  expected for artwork that changes in steps and otherwise points to a
-  sawtooth such as `t % 1`. The two checks compare 32 px tiles and can miss an
-  element smaller than about 3 px or a change too faint to cross their
-  threshold, so watch the loop as well. On one gradient-heavy cover,
-  `--dither none` cut the GIF from 4.6 to 2.0 MiB but banded the gradients.
-  `animate` runs the module's code, so use it only on decks you wrote or
-  reviewed.
+  `assets/svg/`, and warns when every frame is identical. It also writes
+  `dist/<name>_frames/restart.png`: the last and first frames on top, and
+  below them, in magenta, the pixels that change when the loop restarts beside
+  the pixels that change in an ordinary step. A smooth loop shows two similar
+  lower panels; a loop that jumps shows extra or doubled shapes on the left.
+  On one gradient-heavy cover, `--dither none` cut the GIF from 4.6 to 2.0 MiB
+  but banded the gradients. `animate` runs the module's code, so use it only on
+  decks you wrote or reviewed.
 - **Hybrid illustrations**: When anatomical, physical, or conceptual artwork
   clarifies a slide better than flat shapes, use an image-generation tool if the
   harness provides one to create text-free artwork matched to the slide
@@ -126,9 +124,9 @@ Initialize each deck workspace with `deck.py init <folder>`:
    `deck.py render <folder>`.
 2. Open and inspect every rendered PNG visually after each generation or layout
    edit to catch colliding text, clipped badges, misdirected leader lines, or
-   cramped margins. For an animated slide, also inspect the sample frames in
-   `dist/<name>_frames/`. Fix layout issues in SVG source and re-render before
-   assembling the deck.
+   cramped margins. For an animated slide, also inspect the sample frames and
+   `restart.png` in `dist/<name>_frames/`. Fix layout issues in SVG source and
+   re-render before assembling the deck.
 3. Run `deck.py build <folder>` to compile the 16:9 `.pptx` from `deck.yaml`,
    `notes/speaker_notes.md`, and `assets/png/`. The builder patches
    `ppt/presentation.xml` for Apple Keynote compatibility (inserting

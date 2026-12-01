@@ -502,6 +502,14 @@ def _swap_image(root: Path, old: str, new: str, data: bytes) -> None:
 WEBP_BYTES = b"RIFF\x1a\x00\x00\x00WEBPVP8 "
 
 
+def _encoded_image(fmt: str, size: tuple[int, int]) -> bytes:
+    """Encode a solid image with Pillow, skipping the test when Pillow is missing."""
+    image_mod = pytest.importorskip("PIL.Image")
+    buffer = io.BytesIO()
+    image_mod.new("RGB", size, "#282a36").save(buffer, format=fmt)
+    return buffer.getvalue()
+
+
 @pytest.mark.parametrize(
     ("filename", "data", "data_uri"),
     [
@@ -523,6 +531,27 @@ def test_build_preview_labels_each_image_type(
     assert data_uri in html
 
 
+@pytest.mark.parametrize(
+    ("data", "size"),
+    [
+        (_solid_png(*CONTENT_SIZE), CONTENT_SIZE),
+        (_gif_header(*COVER_SIZE), COVER_SIZE),
+        (_jpeg_header(*COVER_SIZE), COVER_SIZE),
+    ],
+    ids=["png", "gif", "jpeg"],
+)
+def test_image_header_reads_pixel_size_without_pillow(
+    tmp_path: Path, data: bytes, size: tuple[int, int]
+) -> None:
+    path = tmp_path / "image.bin"
+    path.write_bytes(data)
+
+    header = deck._image_header(path)
+
+    assert header is not None
+    assert header[1] == size
+
+
 def test_load_manifest_rejects_unsupported_image_type(tmp_path: Path) -> None:
     root = _write_sample_deck(tmp_path)
     _swap_image(root, "slide01_setup.png", "slide01_setup.webp", WEBP_BYTES)
@@ -541,24 +570,50 @@ def test_check_deck_reports_unsupported_image_type_as_error(tmp_path: Path) -> N
 
 
 @pytest.mark.parametrize(
-    ("filename", "data"),
+    ("data", "problem"),
     [
-        ("slide01_setup.png", WEBP_BYTES),
-        ("slide01_setup.jpg", _gif_header(*CONTENT_SIZE)),
+        (WEBP_BYTES, "is not PNG, GIF, or JPEG data"),
+        (_solid_png(*CONTENT_SIZE)[:20], "has a truncated or malformed image/png header"),
     ],
-    ids=["webp-bytes-in-png", "gif-bytes-in-jpg"],
+    ids=["webp-bytes", "short-header"],
 )
-def test_check_deck_errors_on_content_that_does_not_match_its_suffix(
-    tmp_path: Path, filename: str, data: bytes
+def test_check_deck_errors_on_data_python_pptx_cannot_embed(
+    tmp_path: Path, data: bytes, problem: str
 ) -> None:
     root = _write_sample_deck(tmp_path)
-    _swap_image(root, "slide01_setup.png", filename, data)
+    _swap_image(root, "slide01_setup.png", "slide01_setup.png", data)
 
     findings = deck.check_deck(root)
 
     errors = [f.message for f in findings if f.level == "error"]
-    assert errors == [
-        f"Slide 1 image {filename} is not a readable {deck.IMAGE_TYPES[Path(filename).suffix]} file"
+    assert errors == [f"Slide 1 image slide01_setup.png {problem}"]
+
+
+def test_check_deck_errors_on_a_png_truncated_after_its_header(tmp_path: Path) -> None:
+    pytest.importorskip("PIL")
+    root = _write_sample_deck(tmp_path)
+    _swap_image(root, "slide01_setup.png", "slide01_setup.png", _solid_png(*CONTENT_SIZE)[:60])
+
+    findings = deck.check_deck(root)
+
+    errors = [f.message for f in findings if f.level == "error"]
+    assert len(errors) == 1
+    assert errors[0].startswith("Slide 1 image slide01_setup.png cannot be decoded")
+
+
+def test_check_deck_warns_on_content_its_suffix_mislabels(tmp_path: Path) -> None:
+    root = _write_sample_deck(tmp_path)
+    jpeg = _encoded_image("JPEG", CONTENT_SIZE)
+    _swap_image(root, "slide01_setup.png", "slide01_setup.png", jpeg)
+
+    findings = deck.check_deck(root)
+
+    assert [(f.level, f.message) for f in findings] == [
+        (
+            "warning",
+            "Slide 1 image slide01_setup.png contains image/jpeg data; rename it to match, "
+            "since the preview labels it by suffix",
+        )
     ]
 
 
@@ -586,18 +641,19 @@ def test_check_deck_counts_a_repeated_image_once(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("old", "new", "data", "flagged"),
+    ("old", "new", "fmt", "size", "flagged"),
     [
-        ("slide01_setup.png", "slide01_setup.png", _solid_png(*COVER_SIZE), "Slide 1"),
-        ("slide00_title.png", "slide00_title.png", _solid_png(*CONTENT_SIZE), "Cover"),
-        ("slide01_setup.png", "slide01_setup.jpg", _jpeg_header(*COVER_SIZE), "Slide 1"),
-        ("slide00_title.png", "slide00_title.gif", _gif_header(1000, 1000), "Cover"),
+        ("slide01_setup.png", "slide01_setup.png", "PNG", COVER_SIZE, "Slide 1"),
+        ("slide00_title.png", "slide00_title.png", "PNG", CONTENT_SIZE, "Cover"),
+        ("slide01_setup.png", "slide01_setup.jpg", "JPEG", COVER_SIZE, "Slide 1"),
+        ("slide00_title.png", "slide00_title.gif", "GIF", (1000, 1000), "Cover"),
     ],
     ids=["16x9-on-content", "content-on-cover", "jpeg-16x9-on-content", "square-gif-cover"],
 )
 def test_check_deck_warns_when_image_aspect_misses_its_slot(
-    tmp_path: Path, old: str, new: str, data: bytes, flagged: str
+    tmp_path: Path, old: str, new: str, fmt: str, size: tuple[int, int], flagged: str
 ) -> None:
+    data = _solid_png(*size) if fmt == "PNG" else _encoded_image(fmt, size)
     root = _write_sample_deck(tmp_path)
     _swap_image(root, old, new, data)
 
@@ -609,16 +665,17 @@ def test_check_deck_warns_when_image_aspect_misses_its_slot(
 
 
 @pytest.mark.parametrize(
-    ("old", "new", "data"),
+    ("old", "new", "fmt", "size"),
     [
-        ("slide01_setup.png", "slide01_setup.gif", _gif_header(*CONTENT_SIZE)),
-        ("slide00_title.png", "slide00_title.jpg", _jpeg_header(*COVER_SIZE)),
+        ("slide01_setup.png", "slide01_setup.gif", "GIF", CONTENT_SIZE),
+        ("slide00_title.png", "slide00_title.jpg", "JPEG", COVER_SIZE),
     ],
     ids=["content-gif", "cover-jpeg"],
 )
 def test_check_deck_accepts_images_matching_their_slot(
-    tmp_path: Path, old: str, new: str, data: bytes
+    tmp_path: Path, old: str, new: str, fmt: str, size: tuple[int, int]
 ) -> None:
+    data = _encoded_image(fmt, size)
     root = _write_sample_deck(tmp_path)
     _swap_image(root, old, new, data)
 
@@ -708,13 +765,11 @@ def build_frame(t):
 
 CIRCLE = ("235 + 100 * math.cos(2 * math.pi * t)", "106 + 80 * math.sin(2 * math.pi * t)")
 LINEAR = ("40 + 400 * t", "106")
-SAWTOOTH = ("40 + 400 * (t % 1)", "106")
 STILL = ("235", "106")
 
-# A large disc orbiting smoothly through the middle of the canvas
-ORBITING_DISC = (
-    'f\'<circle cx="{240 + 60 * math.cos(2 * math.pi * t):.2f}" '
-    'cy="{111 + 50 * math.sin(2 * math.pi * t):.2f}" r="45" fill="#bd93f9"/>\''
+# A faint square whose red channel rises 40 levels over the loop without coming back
+FAINT_DRIFT = (
+    'f\'<rect x="300" y="20" width="60" height="60" fill="#{int(40 + 40 * t):02x}2a36"/>\''
 )
 
 
@@ -830,7 +885,19 @@ def test_animate_writes_sample_frames_for_inspection(animated_deck: Path) -> Non
         "frame_000.png",
         "frame_002.png",
         "frame_004.png",
+        "restart.png",
     ]
+
+
+def test_animate_replaces_sample_frames_from_an_earlier_run(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck)
+    stale = animated_deck / "dist/cover_motion_frames/frame_099.png"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(_solid_png(4, 2))
+
+    _animate(animated_deck, module)
+
+    assert not stale.exists()
 
 
 def test_animate_restores_import_state_and_keeps_outside_modules(animated_deck: Path) -> None:
@@ -904,51 +971,109 @@ def test_animate_prefers_the_deck_sibling_over_a_loaded_module_of_the_same_name(
         corner = gif.convert("RGB").getpixel((0, 0))
     assert isinstance(corner, tuple)
     assert all(abs(a - b) <= 4 for a, b in zip(corner, (0x28, 0x2A, 0x36), strict=True))
+
+
+def test_animate_restores_a_loaded_module_that_a_deck_sibling_shadowed(
+    animated_deck: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    impostor = types.ModuleType("palette")
+    monkeypatch.setitem(sys.modules, "palette", impostor)
+    module = _write_figure(animated_deck)
+
+    _animate(animated_deck, module)
+
     assert sys.modules["palette"] is impostor
 
 
-@pytest.mark.parametrize("frames", [4, 48])
-def test_animate_flags_motion_that_is_not_periodic(animated_deck: Path, frames: int) -> None:
+def _write_shapes_package(root: Path) -> None:
+    """Write a namespace package ``shapes`` with one module into src/figures/."""
+    package = root / "src/figures/shapes"
+    package.mkdir()
+    (package / "squares.py").write_text("SIZE = 10\n", encoding="utf-8")
+
+
+def test_animate_imports_a_deck_package_over_a_loaded_module_of_the_same_name(
+    animated_deck: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "shapes", types.ModuleType("shapes"))
+    _write_shapes_package(animated_deck)
+    module = _write_figure(animated_deck, header="from shapes import squares")
+
+    result = _animate(animated_deck, module)
+
+    assert result.gif.exists()
+
+
+def test_animate_restores_a_loaded_module_that_a_deck_package_shadowed(
+    animated_deck: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    impostor = types.ModuleType("shapes")
+    monkeypatch.setitem(sys.modules, "shapes", impostor)
+    _write_shapes_package(animated_deck)
+    module = _write_figure(animated_deck, header="from shapes import squares")
+
+    _animate(animated_deck, module)
+
+    assert sys.modules["shapes"] is impostor
+
+
+def _highlighted_pixels(restart: Path, column: int) -> int:
+    """Count pure highlight pixels in one bottom-row panel of a 480x222 restart image."""
+    from PIL import Image
+
+    left, top = column * (480 + deck.RESTART_GAP), 222 + deck.RESTART_GAP
+    with Image.open(restart) as sheet:
+        data = sheet.convert("RGB").crop((left, top, left + 480, top + 222)).tobytes()
+    return sum(1 for i in range(0, len(data), 3) if data[i : i + 3] == b"\xff\x00\xff")
+
+
+def test_animate_writes_a_restart_image_as_a_two_by_two_grid(animated_deck: Path) -> None:
+    from PIL import Image
+
+    module = _write_figure(animated_deck)
+
+    result = _animate(animated_deck, module)
+
+    with Image.open(result.restart) as sheet:
+        size = sheet.size
+    assert result.restart == animated_deck / "dist/cover_motion_frames/restart.png"
+    assert size == (2 * 480 + 16, 2 * 222 + 16)
+
+
+def test_restart_image_highlights_an_object_that_jumps(animated_deck: Path) -> None:
     module = _write_figure(animated_deck, LINEAR)
 
-    result = _animate(animated_deck, module, frames=frames)
+    result = _animate(animated_deck, module)
 
-    assert not result.is_periodic
-    assert result.period_change >= 50
-
-
-def test_animate_flags_a_jump_beside_other_smooth_motion(animated_deck: Path) -> None:
-    module = _write_figure(animated_deck, ("20 + 440 * t", "20"), size=20, extra=ORBITING_DISC)
-
-    result = _animate(animated_deck, module, frames=48)
-
-    assert not result.is_periodic
+    assert _highlighted_pixels(result.restart, column=0) >= 150
 
 
-@pytest.mark.parametrize("size", [3, 4, 6])
-def test_animate_flags_a_jump_of_a_small_element(animated_deck: Path, size: int) -> None:
-    module = _write_figure(animated_deck, ("20 + 440 * t", "106"), size=size)
+def test_restart_image_highlights_an_ordinary_step_beside_the_restart(
+    animated_deck: Path,
+) -> None:
+    module = _write_figure(animated_deck, ("40 + 100 * t", "106"))
 
-    result = _animate(animated_deck, module, frames=48)
+    result = _animate(animated_deck, module, frames=24)
 
-    assert not result.is_periodic
-
-
-@pytest.mark.parametrize("frames", [3, 48])
-def test_animate_passes_smooth_periodic_motion(animated_deck: Path, frames: int) -> None:
-    module = _write_figure(animated_deck, CIRCLE, extra=ORBITING_DISC)
-
-    result = _animate(animated_deck, module, frames=frames)
-
-    assert (result.is_periodic, result.is_continuous) == (True, True)
+    assert _highlighted_pixels(result.restart, column=1) < _highlighted_pixels(
+        result.restart, column=0
+    )
 
 
-def test_animate_reports_a_periodic_sawtooth_as_a_step_at_zero(animated_deck: Path) -> None:
-    module = _write_figure(animated_deck, SAWTOOTH)
+def test_restart_image_highlights_nothing_for_a_still_figure(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck, STILL)
 
-    result = _animate(animated_deck, module, frames=48)
+    result = _animate(animated_deck, module)
 
-    assert (result.is_periodic, result.is_continuous) == (True, False)
+    assert _highlighted_pixels(result.restart, column=0) == 0
+
+
+def test_restart_image_highlights_a_faint_color_change(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck, STILL, extra=FAINT_DRIFT)
+
+    result = _animate(animated_deck, module)
+
+    assert _highlighted_pixels(result.restart, column=0) >= 3000
 
 
 def test_animate_marks_master_after_an_xml_declaration(animated_deck: Path) -> None:
@@ -1113,8 +1238,10 @@ def test_animate_cli_reports_the_gif(
         ["animate", str(animated_deck), module, "--name", "cover_motion", "--frames", "3"]
     )
 
+    output = capsys.readouterr().out
     assert code == 0
-    assert "cover_motion.gif" in capsys.readouterr().out
+    assert "cover_motion.gif" in output
+    assert "restart.png" in output
 
 
 def test_animate_cli_warns_when_every_frame_is_identical(
@@ -1125,18 +1252,3 @@ def test_animate_cli_warns_when_every_frame_is_identical(
     deck.main(["animate", str(animated_deck), module, "--name", "cover_motion", "--frames", "3"])
 
     assert "does not animate" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize(
-    ("motion", "expected"),
-    [(LINEAR, "warning: the loop jumps when it restarts"), (SAWTOOTH, "note: the 32 px tile")],
-    ids=["not-periodic", "sawtooth"],
-)
-def test_animate_cli_reports_loop_problems(
-    animated_deck: Path, capsys: pytest.CaptureFixture[str], motion: tuple[str, str], expected: str
-) -> None:
-    module = _write_figure(animated_deck, motion)
-
-    deck.main(["animate", str(animated_deck), module, "--name", "cover_motion", "--frames", "6"])
-
-    assert expected in capsys.readouterr().out
