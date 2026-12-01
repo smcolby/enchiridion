@@ -4,6 +4,7 @@ harnesses = ["pi"]
 # Explain harnesses that use this provider through another mechanism
 [notes]
 "claude-code" = "point ANTHROPIC_BASE_URL at http://loki.local:8090 to use the loki gateway's Anthropic-compatible /v1/messages (llama-server and Strata models); not wired via models.json"
+antigravity = "configure modelProvider as 'gemini' in settings.json and point GOOGLE_GEMINI_BASE_URL at a Gemini-compatible endpoint; not wired via models.json"
 
 # Explain harnesses that cannot use local model routing
 [not_applicable]

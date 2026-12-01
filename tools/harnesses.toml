@@ -92,3 +92,24 @@ filename_suffix = ".agent.md"
 include_fields = ["name", "description", "model", "tools"]
 model = "claude-sonnet-4-6"
 tools = ["read", "search", "edit", "execute"]
+
+[harnesses.antigravity]
+root = "~/.gemini/antigravity-cli"
+instruction_file = "harnesses/antigravity/AGENTS.md"
+instruction_live = "~/.gemini/config/AGENTS.md"
+skill_dir = "~/.gemini/config/skills"
+symlinks = [
+    ["harnesses/antigravity/AGENTS.md", "~/.gemini/config/AGENTS.md"],
+    ["harnesses/antigravity/statusline.sh", "~/.gemini/antigravity-cli/statusline.sh"],
+    ["harnesses/antigravity/agents", "~/.gemini/config/agents"],
+]
+generated = [
+    ["harnesses/antigravity/settings.json", "~/.gemini/antigravity-cli/settings.json"],
+]
+
+[harnesses.antigravity.agents]
+filename_suffix = ".md"
+
+# Render frontmatter fields for Antigravity custom subagents
+include_fields = ["name", "description", "subagent"]
+subagent = true

@@ -144,6 +144,7 @@ Two standing habits keep the catalog evidence-based: corrections made twice get 
 ```bash
 # Install harnesses first because each must exist before wiring
 npm install -g @anthropic-ai/claude-code @earendil-works/pi-coding-agent @github/copilot
+# Install Antigravity CLI (agy) via the official installer and run it once to initialize ~/.gemini/antigravity-cli
 
 git clone git@github.com:smcolby/enchiridion.git ~/repos/enchiridion
 cd ~/repos/enchiridion
@@ -155,9 +156,9 @@ python -m pre_commit install --hook-type pre-commit --hook-type commit-msg
 
 Third-party tools are wired per-harness natively after bootstrap:
 
-| Tool | Claude Code | pi | Copilot |
-|---|---|---|---|
-| RTK | already wired via `settings.json` hook | install pi extension | configure hook |
-| wiki-ops | Clone llm-wiki anywhere, run `./tools/install.sh` once to wire the health-check hook, then work within it directly (`AGENTS.md` provides context) | Clone and work within it directly | Clone and work within it directly |
+| Tool | Claude Code | pi | Copilot | Antigravity |
+|---|---|---|---|---|
+| RTK | already wired via `settings.json` hook | install pi extension | configure hook | configure `hooks.json` |
+| wiki-ops | Clone llm-wiki anywhere, run `./tools/install.sh` once to wire the health-check hook, then work within it directly (`AGENTS.md` provides context) | Clone and work within it directly | Clone and work within it directly | Clone and work within it directly |
 
 Never committed: API keys and `auth.json` files, `~/.claude.json` (harness-managed, may hold tokens), pi sandbox installs and session data, `harnesses/_deprecated/`.

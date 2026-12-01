@@ -51,6 +51,9 @@ def test_agent_plan_renders_exact_harness_variants(
     assert (harnesses / "pi/agents/reviewer.md").is_file()
     assert (harnesses / "claude-code/agents/reviewer.md").is_file()
     assert (harnesses / "copilot/agents/reviewer.agent.md").is_file()
+    antigravity_agent = harnesses / "antigravity/agents/reviewer.md"
+    assert antigravity_agent.is_file()
+    assert "subagent: true\n" in antigravity_agent.read_text()
 
 
 def test_rule_plan_removes_stale_generated_file(
