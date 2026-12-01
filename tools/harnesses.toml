@@ -17,6 +17,7 @@ skills = [
     "raw-develop",
     "analysis-report",
     "lodging-finder",
+    "build-slide-deck",
 ]
 
 # Enforce an approximate token ceiling for all always-on doctrine

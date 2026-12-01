@@ -45,6 +45,12 @@ lodging = [
     "playwright>=1.40",
 ]
 
+# PowerPoint assembly behind the build-slide-deck skill
+build-slide-deck = [
+    "pillow>=10",
+    "python-pptx>=1.0",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["enchiridion"]
 
