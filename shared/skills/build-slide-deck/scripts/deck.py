@@ -52,6 +52,7 @@ VIEWBOX_RE = re.compile(r'viewBox\s*=\s*["\']\s*[\d.+-]+\s+[\d.+-]+\s+([\d.]+)\s
 SLIDE_HEADER_RE = re.compile(r"^## Slide (\d+):.*$", re.MULTILINE)
 TITLE_LINE_RE = re.compile(r"^\*\*Title:\*\*\s*(.+)$", re.MULTILINE)
 SUBTITLE_LINE_RE = re.compile(r"^\*\*Subtitle:\*\*\s*(.+)$", re.MULTILINE)
+NOTE_FIELD_RE = re.compile(r"^\*\*(?:Title|Subtitle):\*\*")
 INLINE_HTML_RE = re.compile(r"</?(?:sub|sup|b|i|em|strong)>")
 UNSAFE_XML_RE = re.compile(rb"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 
@@ -181,7 +182,7 @@ class NoteEntry:
     slide: int
     title: str
     subtitle: str
-    bullets: tuple[str, ...]
+    paragraphs: tuple[str, ...]
     text: str
 
 
@@ -275,8 +276,35 @@ def _strip_markup(raw: str) -> str:
     return cleaned.replace("`", "").strip()
 
 
+def _note_paragraphs(block: str) -> tuple[str, ...]:
+    """Split one slide's notes into paragraphs, joining each wrapped line onto its paragraph."""
+    paragraphs: list[list[str]] = []
+    is_open = False
+    for line in block.splitlines():
+        stripped = line.strip()
+
+        # Close the open paragraph at a blank line or a title or subtitle field
+        if not stripped or NOTE_FIELD_RE.match(stripped):
+            is_open = False
+            continue
+
+        # Start a paragraph at each bullet, nested or not, and after a break
+        if stripped.startswith("- ") or not is_open:
+            paragraphs.append([stripped.removeprefix("- ")])
+            is_open = True
+            continue
+
+        # Join a wrapped line onto the open paragraph
+        paragraphs[-1].append(stripped)
+
+    return tuple(_strip_markup(" ".join(lines)) for lines in paragraphs)
+
+
 def parse_speaker_notes(notes_path: Path) -> dict[int, NoteEntry]:
     """Parse canonical slide titles, subtitles, and notes from Markdown.
+
+    Each ``- `` bullet and each plain paragraph under a slide heading becomes one
+    notes paragraph, including the lines it wraps onto.
 
     Parameters
     ----------
@@ -308,15 +336,13 @@ def parse_speaker_notes(notes_path: Path) -> dict[int, NoteEntry]:
         title = title_match.group(1).strip() if title_match else ""
         subtitle = sub_match.group(1).strip() if sub_match else ""
 
-        bullets = tuple(
-            _strip_markup(line[2:]) for line in block.splitlines() if line.startswith("- ")
-        )
+        paragraphs = _note_paragraphs(block)
         parsed[slide_num] = NoteEntry(
             slide=slide_num,
             title=title,
             subtitle=subtitle,
-            bullets=bullets,
-            text="\n\n".join(bullets),
+            paragraphs=paragraphs,
+            text="\n\n".join(paragraphs),
         )
 
     return parsed
@@ -649,7 +675,7 @@ def build_preview(deck_dir: Path) -> Path:
         note = notes.get(spec.cover.slide)
         cover_title = note.title if note and note.title else spec.title
         cover_sub = note.subtitle if note and note.subtitle else spec.subtitle
-        cover_cap = note.bullets[0] if note and note.bullets else "Cover slide."
+        cover_cap = note.paragraphs[0] if note and note.paragraphs else "Cover slide."
         entries.append(
             (
                 f"{spec.cover.slide:02d} · COVER",
@@ -664,7 +690,7 @@ def build_preview(deck_dir: Path) -> Path:
     for slide in spec.slides:
         note = notes.get(slide.slide)
         slide_title = note.title if note and note.title else f"Slide {slide.slide}"
-        slide_cap = slide.caption or (note.bullets[0] if note and note.bullets else "")
+        slide_cap = slide.caption or (note.paragraphs[0] if note and note.paragraphs else "")
         tag_label = f"{slide.slide:02d} · {slide.tag}" if slide.tag else f"{slide.slide:02d}"
         entries.append((tag_label, slide_title, "", slide.image, slide_cap, slide.accent))
 

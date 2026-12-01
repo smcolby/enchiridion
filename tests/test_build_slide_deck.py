@@ -220,6 +220,31 @@ def test_parse_speaker_notes_strips_inline_markup_and_joins_bullets(tmp_path: Pa
     assert parsed[1].text == "Measured Kp,uu in rat brain.\n\nSecond key point."
 
 
+def test_parse_speaker_notes_keeps_wrapped_bullets_and_plain_paragraphs(tmp_path: Path) -> None:
+    notes_path = tmp_path / "speaker_notes.md"
+    notes_path.write_text(
+        "## Slide 1: Intro\n"
+        "**Title:** Barrier blocks most drugs\n\n"
+        "- First point wraps onto\n"
+        "  an indented second line.\n"
+        "- Second point continues\n"
+        "without indentation.\n"
+        "  - Nested point.\n\n"
+        "A plain paragraph that\n"
+        "spans two lines.\n",
+        encoding="utf-8",
+    )
+
+    parsed = deck.parse_speaker_notes(notes_path)
+
+    assert parsed[1].paragraphs == (
+        "First point wraps onto an indented second line.",
+        "Second point continues without indentation.",
+        "Nested point.",
+        "A plain paragraph that spans two lines.",
+    )
+
+
 def test_parse_speaker_notes_rejects_duplicate_slide_numbers(tmp_path: Path) -> None:
     notes_path = tmp_path / "speaker_notes.md"
     notes_path.write_text(

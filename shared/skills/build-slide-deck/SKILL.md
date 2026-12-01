@@ -92,7 +92,9 @@ Initialize each deck workspace with `deck.py init <folder>`:
   `image`, optional `accent`, `footer`, and `caption`).
 - `notes/speaker_notes.md`: single canonical source of slide titles, subtitles,
   and speaker notes, formatted with `## Slide <N>: <Label>`, `**Title:** ...`,
-  optional `**Subtitle:** ...`, and `- ` bullet paragraphs.
+  optional `**Subtitle:** ...`, and the notes as `- ` bullets or plain
+  paragraphs. A bullet or paragraph may wrap across lines; each becomes one
+  paragraph in the PPTX notes.
 - `src/figures/`: figure generation scripts and shared palette constants.
 - `assets/svg/`, `assets/png/`, `assets/raw/`: vector masters, 2x raster
   exports, and generated base artwork.
