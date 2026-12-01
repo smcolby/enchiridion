@@ -78,11 +78,18 @@ distinct ideas. Wait for user approval before drawing figures.
   slide's SVG for `t` in `[0, 1)`, with every moving value periodic in `t`
   (period 1, such as `sin(2 * pi * t)`), then run `deck.py animate` and point
   that slide's `image` in `deck.yaml` at the `.gif`. `animate` renders at the
-  viewBox size (1x by default, since GIF size grows with area), writes
-  `build_frame(0)` as the static master in `assets/svg/`, and warns when the
-  loop jumps at `t = 0`. `--dither none` roughly halves the file at the cost of
-  visible banding in gradients. `animate` runs the module's code, so use it
-  only on decks you wrote or reviewed.
+  viewBox size (1x by default, since GIF size grows with area), plays at
+  `--fps` from 0.002 to 50, writes `build_frame(0)` as the static master in
+  `assets/svg/`, and warns when every frame is identical or when
+  `build_frame(1)` differs from `build_frame(0)`, which makes the loop jump
+  when it restarts. It also notes a sudden change at `t = 0`, which is
+  expected for artwork that changes in steps and otherwise points to a
+  sawtooth such as `t % 1`. The two checks compare 32 px tiles and can miss an
+  element smaller than about 3 px or a change too faint to cross their
+  threshold, so watch the loop as well. On one gradient-heavy cover,
+  `--dither none` cut the GIF from 4.6 to 2.0 MiB but banded the gradients.
+  `animate` runs the module's code, so use it only on decks you wrote or
+  reviewed.
 - **Hybrid illustrations**: When anatomical, physical, or conceptual artwork
   clarifies a slide better than flat shapes, use an image-generation tool if the
   harness provides one to create text-free artwork matched to the slide

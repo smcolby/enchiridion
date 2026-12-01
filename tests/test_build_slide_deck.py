@@ -7,11 +7,13 @@ import importlib.util
 import io
 import shutil
 import struct
+import subprocess
 import sys
 import types
 import zipfile
 import zlib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -61,7 +63,7 @@ def _png_size(path: Path) -> tuple[int, int]:
 
 
 def _require_cairosvg() -> None:
-    """Skip unless cairosvg and its native cairo library both load."""
+    """Skip unless cairosvg and its native cairo library load."""
     try:
         importlib.import_module("cairosvg")
     except (ImportError, OSError) as exc:
@@ -69,7 +71,7 @@ def _require_cairosvg() -> None:
 
 
 def _has_rasterizer() -> bool:
-    """Report whether rsvg-convert or a loadable cairosvg is available."""
+    """Report whether rsvg-convert, or a cairosvg that loads, is available."""
     if shutil.which("rsvg-convert") is not None:
         return True
     try:
@@ -497,18 +499,24 @@ def _swap_image(root: Path, old: str, new: str, data: bytes) -> None:
     manifest.write_text(manifest.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
 
 
+WEBP_BYTES = b"RIFF\x1a\x00\x00\x00WEBPVP8 "
+
+
 @pytest.mark.parametrize(
-    ("filename", "data_uri"),
+    ("filename", "data", "data_uri"),
     [
-        ("slide01_setup.png", "data:image/png;base64,"),
-        ("slide01_setup.gif", "data:image/gif;base64,"),
-        ("slide01_setup.jpg", "data:image/jpeg;base64,"),
-        ("slide01_setup.JPEG", "data:image/jpeg;base64,"),
+        ("slide01_setup.png", _solid_png(*CONTENT_SIZE), "data:image/png;base64,"),
+        ("slide01_setup.gif", _gif_header(*CONTENT_SIZE), "data:image/gif;base64,"),
+        ("slide01_setup.jpg", _jpeg_header(*CONTENT_SIZE), "data:image/jpeg;base64,"),
+        ("slide01_setup.JPEG", _jpeg_header(*CONTENT_SIZE), "data:image/jpeg;base64,"),
     ],
+    ids=["png", "gif", "jpg", "uppercase-jpeg"],
 )
-def test_build_preview_labels_each_image_type(tmp_path: Path, filename: str, data_uri: str) -> None:
+def test_build_preview_labels_each_image_type(
+    tmp_path: Path, filename: str, data: bytes, data_uri: str
+) -> None:
     root = _write_sample_deck(tmp_path)
-    _swap_image(root, "slide01_setup.png", filename, _solid_png(*CONTENT_SIZE))
+    _swap_image(root, "slide01_setup.png", filename, data)
 
     html = deck.build_preview(root).read_text(encoding="utf-8")
 
@@ -517,11 +525,41 @@ def test_build_preview_labels_each_image_type(tmp_path: Path, filename: str, dat
 
 def test_load_manifest_rejects_unsupported_image_type(tmp_path: Path) -> None:
     root = _write_sample_deck(tmp_path)
-    _swap_image(root, "slide01_setup.png", "slide01_setup.webp", b"RIFF")
+    _swap_image(root, "slide01_setup.png", "slide01_setup.webp", WEBP_BYTES)
 
     with pytest.raises(ValueError, match=r"\.webp"):
         deck.load_manifest(root)
-    assert any(f.level == "error" and ".webp" in f.message for f in deck.check_deck(root))
+
+
+def test_check_deck_reports_unsupported_image_type_as_error(tmp_path: Path) -> None:
+    root = _write_sample_deck(tmp_path)
+    _swap_image(root, "slide01_setup.png", "slide01_setup.webp", WEBP_BYTES)
+
+    findings = deck.check_deck(root)
+
+    assert any(f.level == "error" and ".webp" in f.message for f in findings)
+
+
+@pytest.mark.parametrize(
+    ("filename", "data"),
+    [
+        ("slide01_setup.png", WEBP_BYTES),
+        ("slide01_setup.jpg", _gif_header(*CONTENT_SIZE)),
+    ],
+    ids=["webp-bytes-in-png", "gif-bytes-in-jpg"],
+)
+def test_check_deck_errors_on_content_that_does_not_match_its_suffix(
+    tmp_path: Path, filename: str, data: bytes
+) -> None:
+    root = _write_sample_deck(tmp_path)
+    _swap_image(root, "slide01_setup.png", filename, data)
+
+    findings = deck.check_deck(root)
+
+    errors = [f.message for f in findings if f.level == "error"]
+    assert errors == [
+        f"Slide 1 image {filename} is not a readable {deck.IMAGE_TYPES[Path(filename).suffix]} file"
+    ]
 
 
 def test_check_deck_warns_when_media_exceeds_budget(tmp_path: Path) -> None:
@@ -532,6 +570,19 @@ def test_check_deck_warns_when_media_exceeds_budget(tmp_path: Path) -> None:
     warnings = [f.message for f in findings if f.level == "warning" and "MiB" in f.message]
     assert len(warnings) == 1
     assert "slide00_title.png" in warnings[0]
+
+
+def test_check_deck_counts_a_repeated_image_once(tmp_path: Path) -> None:
+    root = _write_sample_deck(tmp_path)
+    manifest = root / "deck.yaml"
+    text = manifest.read_text(encoding="utf-8").replace("slide02_method.png", "slide01_setup.png")
+    manifest.write_text(text, encoding="utf-8")
+    cover, content = len(_solid_png(*COVER_SIZE)), len(_solid_png(*CONTENT_SIZE))
+    budget_mib = (cover + content + content / 2) / (1024 * 1024)
+
+    findings = deck.check_deck(root, max_media_mib=budget_mib)
+
+    assert [f for f in findings if "MiB" in f.message] == []
 
 
 @pytest.mark.parametrize(
@@ -573,7 +624,7 @@ def test_check_deck_accepts_images_matching_their_slot(
 
     findings = deck.check_deck(root)
 
-    assert [f for f in findings if "aspect" in f.message] == []
+    assert findings == []
 
 
 def test_build_pptx_keeps_every_frame_of_a_gif_cover(tmp_path: Path) -> None:
@@ -586,68 +637,121 @@ def test_build_pptx_keeps_every_frame_of_a_gif_cover(tmp_path: Path) -> None:
     _swap_image(root, "slide00_title.png", "slide00_title.gif", buffer.getvalue())
 
     deck.build_pptx(root)
+    with zipfile.ZipFile(root / "dist/sample.pptx") as archive:
+        gifs = [archive.read(n) for n in archive.namelist() if n.endswith(".gif")]
+    frame_counts = [getattr(image_mod.open(io.BytesIO(g)), "n_frames", 1) for g in gifs]
+
+    assert frame_counts == [2]
+
+
+def test_check_deck_accepts_a_gif_cover_build(tmp_path: Path) -> None:
+    pytest.importorskip("pptx")
+    image_mod = pytest.importorskip("PIL.Image")
+    root = _write_sample_deck(tmp_path)
+    frames = [image_mod.new("RGB", COVER_SIZE, color) for color in ("#282a36", "#6272a4")]
+    buffer = io.BytesIO()
+    frames[0].save(buffer, format="GIF", save_all=True, append_images=frames[1:], loop=0)
+    _swap_image(root, "slide00_title.png", "slide00_title.gif", buffer.getvalue())
+    deck.build_pptx(root)
+
     findings = deck.check_deck(root)
 
-    with zipfile.ZipFile(root / "dist/sample.pptx") as archive:
-        gif_parts = [n for n in archive.namelist() if n.endswith(".gif")]
-        with image_mod.open(io.BytesIO(archive.read(gif_parts[0]))) as embedded:
-            n_frames = getattr(embedded, "n_frames", 1)
-    assert len(gif_parts) == 1
-    assert n_frames == 2
     assert findings == []
+
+
+def test_render_svgs_raises_runtime_error_when_cairosvg_cannot_load(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stand_in = tmp_path / "site"
+    (stand_in / "cairosvg").mkdir(parents=True)
+    (stand_in / "cairosvg/__init__.py").write_text(
+        "raise OSError('no library called \"cairo-2\" was found')\n", encoding="utf-8"
+    )
+    monkeypatch.syspath_prepend(str(stand_in))
+    monkeypatch.delitem(sys.modules, "cairosvg", raising=False)
+    monkeypatch.setattr(deck.shutil, "which", lambda _name: None)
+    deck.init_deck(tmp_path)
+    (tmp_path / "assets/svg/slide01_setup.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"/>', encoding="utf-8"
+    )
+
+    with pytest.raises(RuntimeError, match="rasterizer"):
+        deck.render_svgs(tmp_path)
 
 
 FIGURE_TEMPLATE = """\
 import math
 from dataclasses import dataclass
 
-{imports}
 from palette import BG, FG
+{header}
 
 
 @dataclass(frozen=True)
 class Square:
     x: float
     y: float
+    size: float
 
 
 def build_frame(t):
-    square = Square(x={x}, y={y})
+{prefix}    square = Square(x={x}, y={y}, size={size})
     return (
         '{prolog}<svg xmlns="http://www.w3.org/2000/svg"{viewbox}>'
         {background}
-        f'<rect x="{{square.x:.2f}}" y="{{square.y:.2f}}" width="10" height="10" fill="{{FG}}"/>'
+        {extra}
+        f'<rect x="{{square.x:.2f}}" y="{{square.y:.2f}}" '
+        f'width="{{square.size}}" height="{{square.size}}" fill="{{FG}}"/>'
         '</svg>'
     )
 """
 
 CIRCLE = ("235 + 100 * math.cos(2 * math.pi * t)", "106 + 80 * math.sin(2 * math.pi * t)")
 LINEAR = ("40 + 400 * t", "106")
+SAWTOOTH = ("40 + 400 * (t % 1)", "106")
+STILL = ("235", "106")
+
+# A large disc orbiting smoothly through the middle of the canvas
+ORBITING_DISC = (
+    'f\'<circle cx="{240 + 60 * math.cos(2 * math.pi * t):.2f}" '
+    'cy="{111 + 50 * math.sin(2 * math.pi * t):.2f}" r="45" fill="#bd93f9"/>\''
+)
 
 
 def _write_figure(
     root: Path,
     motion: tuple[str, str] = CIRCLE,
     *,
-    imports: str = "",
+    size: int = 10,
+    header: str = "",
+    prefix: str = "",
     prolog: str = "",
     viewbox: str = ' viewBox="0 0 480 222"',
     background: bool = True,
+    extra: str = "",
 ) -> str:
     """Write a figure module and its sibling palette into src/figures/."""
     figures = root / "src/figures"
     (figures / "palette.py").write_text('BG = "#282a36"\nFG = "#f8f8f2"\n', encoding="utf-8")
     fill = 'f\'<rect width="480" height="222" fill="{BG}"/>\'' if background else ""
     source = FIGURE_TEMPLATE.format(
-        imports=imports,
+        header=header,
+        prefix=prefix,
         x=motion[0],
         y=motion[1],
+        size=size,
         prolog=prolog,
         viewbox=viewbox,
         background=fill,
+        extra=extra,
     )
     (figures / "motion.py").write_text(source, encoding="utf-8")
     return "src/figures/motion.py"
+
+
+def _animate(root: Path, module: str, **options: Any) -> Any:
+    """Run animate_slide with the test output stem and a small default frame count."""
+    return deck.animate_slide(root, module, name="cover_motion", **{"frames": 3, **options})
 
 
 @pytest.fixture
@@ -659,19 +763,28 @@ def animated_deck(tmp_path: Path) -> Path:
     return _write_sample_deck(tmp_path)
 
 
+def _modules_loaded_from(folder: Path) -> list[str]:
+    """List loaded module keys whose file or package path lies inside ``folder``."""
+    resolved = folder.resolve()
+    loaded = []
+    for key, module in list(sys.modules.items()):
+        origins = [getattr(module, "__file__", None), *(getattr(module, "__path__", None) or [])]
+        if any(isinstance(o, str) and Path(o).resolve().is_relative_to(resolved) for o in origins):
+            loaded.append(key)
+    return loaded
+
+
 def test_animate_writes_a_looping_gif_at_viewbox_size(animated_deck: Path) -> None:
     from PIL import Image
 
     module = _write_figure(animated_deck)
 
-    result = deck.animate_slide(animated_deck, module, name="cover_motion", frames=6)
+    result = _animate(animated_deck, module, frames=6)
 
-    assert result.gif == animated_deck / "assets/png/cover_motion.gif"
     with Image.open(result.gif) as gif:
-        assert gif.size == (480, 222)
-        assert getattr(gif, "n_frames", 1) == 6
-        assert gif.info["loop"] == 0
-    assert result.seam_ok
+        stored = (gif.size, getattr(gif, "n_frames", 1), gif.info["loop"])
+    assert result.gif == animated_deck / "assets/png/cover_motion.gif"
+    assert stored == ((480, 222), 6, 0)
 
 
 def test_animate_spreads_frame_delays_to_match_fps(animated_deck: Path) -> None:
@@ -679,7 +792,7 @@ def test_animate_spreads_frame_delays_to_match_fps(animated_deck: Path) -> None:
 
     module = _write_figure(animated_deck)
 
-    result = deck.animate_slide(animated_deck, module, name="cover_motion", frames=6, fps=15)
+    result = _animate(animated_deck, module, frames=6, fps=15)
 
     delays = []
     with Image.open(result.gif) as gif:
@@ -689,56 +802,159 @@ def test_animate_spreads_frame_delays_to_match_fps(animated_deck: Path) -> None:
     assert delays == [70, 60, 70, 70, 60, 70]
 
 
-def test_animate_writes_marked_master_and_sample_frames(animated_deck: Path) -> None:
+def test_animate_reports_the_stored_frame_count_for_a_still_figure(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck, STILL)
+
+    result = _animate(animated_deck, module, frames=6)
+
+    assert result.frames == 1
+
+
+def test_animate_writes_a_marked_static_master(animated_deck: Path) -> None:
     module = _write_figure(animated_deck)
 
-    result = deck.animate_slide(animated_deck, module, name="cover_motion", frames=6)
+    result = _animate(animated_deck, module)
 
-    master = (animated_deck / "assets/svg/cover_motion.svg").read_text(encoding="utf-8")
     assert result.master == animated_deck / "assets/svg/cover_motion.svg"
-    assert master.startswith(deck.GENERATED_MARKER)
-    assert [p.name for p in result.samples] == ["frame_000.png", "frame_002.png", "frame_004.png"]
-    assert all(p.parent == animated_deck / "dist/cover_motion_frames" for p in result.samples)
+    assert result.master.read_text(encoding="utf-8").startswith(deck.GENERATED_MARKER)
+
+
+def test_animate_writes_sample_frames_for_inspection(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck)
+
+    result = _animate(animated_deck, module, frames=6)
+
+    sample_dir = animated_deck / "dist/cover_motion_frames"
+    assert result.samples == tuple(sample_dir / f"frame_{i:03d}.png" for i in (0, 2, 4))
+    assert sorted(p.name for p in sample_dir.iterdir()) == [
+        "frame_000.png",
+        "frame_002.png",
+        "frame_004.png",
+    ]
 
 
 def test_animate_restores_import_state_and_keeps_outside_modules(animated_deck: Path) -> None:
     numpy = pytest.importorskip("numpy")
-    module = _write_figure(animated_deck, imports="import numpy")
+    module = _write_figure(animated_deck, header="import numpy")
     path_before = list(sys.path)
 
-    deck.animate_slide(animated_deck, module, name="cover_motion", frames=3)
+    _animate(animated_deck, module)
 
     assert sys.path == path_before
-    assert "palette" not in sys.modules
+    assert _modules_loaded_from(animated_deck) == []
     assert not [key for key in sys.modules if key.startswith("_deck_animate_")]
     assert sys.modules["numpy"] is numpy
 
 
-@pytest.mark.parametrize("frames", [4, 48])
-def test_animate_flags_motion_that_jumps_at_the_loop_point(
-    animated_deck: Path, frames: int
+def test_animate_builds_frames_inside_the_import_scope(animated_deck: Path) -> None:
+    (animated_deck / "src/figures/helpers.py").write_text("OFFSET = 0\n", encoding="utf-8")
+    module = _write_figure(animated_deck, prefix="    import helpers\n\n")
+
+    result = _animate(animated_deck, module)
+
+    assert result.gif.exists()
+
+
+def test_animate_drops_namespace_packages_from_the_figure_folder(animated_deck: Path) -> None:
+    package = animated_deck / "src/figures/shapes"
+    package.mkdir()
+    (package / "squares.py").write_text("SIZE = 10\n", encoding="utf-8")
+    module = _write_figure(animated_deck, header="from shapes import squares")
+
+    _animate(animated_deck, module)
+
+    assert [k for k in sys.modules if k == "shapes" or k.startswith("shapes.")] == []
+
+
+@pytest.mark.parametrize(
+    ("header", "prefix", "message"),
+    [
+        ("raise RuntimeError('figure failed to import')", "", "figure failed to import"),
+        ("", "    if t > 0.5:\n        raise RuntimeError('frame failed')\n\n", "frame failed"),
+    ],
+    ids=["import-error", "frame-error"],
+)
+def test_animate_restores_import_state_after_a_failure(
+    animated_deck: Path, header: str, prefix: str, message: str
 ) -> None:
+    module = _write_figure(animated_deck, header=header, prefix=prefix)
+    path_before = list(sys.path)
+
+    with pytest.raises(RuntimeError, match=message):
+        _animate(animated_deck, module)
+
+    assert sys.path == path_before
+    assert _modules_loaded_from(animated_deck) == []
+    assert not [key for key in sys.modules if key.startswith("_deck_animate_")]
+
+
+def test_animate_prefers_the_deck_sibling_over_a_loaded_module_of_the_same_name(
+    animated_deck: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PIL import Image
+
+    impostor = types.ModuleType("palette")
+    impostor.BG, impostor.FG = "#fe0000", "#00fe00"  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "palette", impostor)
+    module = _write_figure(animated_deck)
+
+    result = _animate(animated_deck, module)
+
+    with Image.open(result.gif) as gif:
+        corner = gif.convert("RGB").getpixel((0, 0))
+    assert isinstance(corner, tuple)
+    assert all(abs(a - b) <= 4 for a, b in zip(corner, (0x28, 0x2A, 0x36), strict=True))
+    assert sys.modules["palette"] is impostor
+
+
+@pytest.mark.parametrize("frames", [4, 48])
+def test_animate_flags_motion_that_is_not_periodic(animated_deck: Path, frames: int) -> None:
     module = _write_figure(animated_deck, LINEAR)
 
-    result = deck.animate_slide(animated_deck, module, name="cover_motion", frames=frames)
+    result = _animate(animated_deck, module, frames=frames)
 
-    assert not result.seam_ok
-    assert result.seam_before >= 150
+    assert not result.is_periodic
+    assert result.period_change >= 50
+
+
+def test_animate_flags_a_jump_beside_other_smooth_motion(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck, ("20 + 440 * t", "20"), size=20, extra=ORBITING_DISC)
+
+    result = _animate(animated_deck, module, frames=48)
+
+    assert not result.is_periodic
+
+
+@pytest.mark.parametrize("size", [3, 4, 6])
+def test_animate_flags_a_jump_of_a_small_element(animated_deck: Path, size: int) -> None:
+    module = _write_figure(animated_deck, ("20 + 440 * t", "106"), size=size)
+
+    result = _animate(animated_deck, module, frames=48)
+
+    assert not result.is_periodic
 
 
 @pytest.mark.parametrize("frames", [3, 48])
 def test_animate_passes_smooth_periodic_motion(animated_deck: Path, frames: int) -> None:
-    module = _write_figure(animated_deck, CIRCLE)
+    module = _write_figure(animated_deck, CIRCLE, extra=ORBITING_DISC)
 
-    result = deck.animate_slide(animated_deck, module, name="cover_motion", frames=frames)
+    result = _animate(animated_deck, module, frames=frames)
 
-    assert result.seam_ok
+    assert (result.is_periodic, result.is_continuous) == (True, True)
+
+
+def test_animate_reports_a_periodic_sawtooth_as_a_step_at_zero(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck, SAWTOOTH)
+
+    result = _animate(animated_deck, module, frames=48)
+
+    assert (result.is_periodic, result.is_continuous) == (True, False)
 
 
 def test_animate_marks_master_after_an_xml_declaration(animated_deck: Path) -> None:
     module = _write_figure(animated_deck, prolog='<?xml version="1.0" encoding="UTF-8"?>\\n')
 
-    deck.animate_slide(animated_deck, module, name="cover_motion", frames=3)
+    _animate(animated_deck, module)
     outputs = deck.render_svgs(animated_deck, scale=2)
 
     master = (animated_deck / "assets/svg/cover_motion.svg").read_text(encoding="utf-8")
@@ -752,13 +968,43 @@ def test_animate_fills_transparent_areas_with_the_deck_background(animated_deck:
 
     module = _write_figure(animated_deck, background=False)
 
-    result = deck.animate_slide(animated_deck, module, name="cover_motion", frames=3)
+    result = _animate(animated_deck, module)
 
     with Image.open(result.gif) as gif:
         corner = gif.convert("RGB").getpixel((0, 0))
-    expected = (0x2E, 0x34, 0x40)
     assert isinstance(corner, tuple)
-    assert all(abs(a - b) <= 4 for a, b in zip(corner, expected, strict=True))
+    assert all(abs(a - b) <= 4 for a, b in zip(corner, (0x2E, 0x34, 0x40), strict=True))
+
+
+def test_animate_with_cairosvg_fills_the_deck_background(
+    animated_deck: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PIL import Image
+
+    _require_cairosvg()
+    monkeypatch.setattr(deck.shutil, "which", lambda _name: None)
+    module = _write_figure(animated_deck, background=False)
+
+    result = _animate(animated_deck, module)
+
+    with Image.open(result.gif) as gif:
+        corner = gif.convert("RGB").getpixel((0, 0))
+    assert isinstance(corner, tuple)
+    assert all(abs(a - b) <= 4 for a, b in zip(corner, (0x2E, 0x34, 0x40), strict=True))
+
+
+@pytest.mark.skipif(shutil.which("rsvg-convert") is None, reason="needs rsvg-convert")
+def test_animate_leaves_earlier_outputs_intact_when_a_run_fails(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck)
+    first = _animate(animated_deck, module)
+    gif_bytes, master_bytes = first.gif.read_bytes(), first.master.read_bytes()
+    _write_figure(animated_deck, STILL, prefix="    if t > 0:\n        return '<svg'\n\n")
+
+    with pytest.raises(subprocess.CalledProcessError):
+        _animate(animated_deck, module)
+
+    assert first.gif.read_bytes() == gif_bytes
+    assert first.master.read_bytes() == master_bytes
 
 
 @pytest.mark.parametrize("name", ["../x", "a/b", "x.gif", "x\n", ""])
@@ -771,15 +1017,16 @@ def test_animate_rejects_unsafe_output_names(animated_deck: Path, name: str) -> 
 
 @pytest.mark.parametrize(
     "options",
-    [{"frames": 2}, {"fps": 0}, {"scale": 0}],
-    ids=["frames", "fps", "scale"],
+    [{"frames": 2}, {"fps": 0}, {"fps": 0.001}, {"fps": 60}, {"scale": 0}],
+    ids=["frames", "fps-zero", "fps-too-low", "fps-too-high", "scale"],
 )
-def test_animate_rejects_out_of_range_options(animated_deck: Path, options: dict[str, int]) -> None:
+def test_animate_rejects_out_of_range_options(
+    animated_deck: Path, options: dict[str, float]
+) -> None:
     module = _write_figure(animated_deck)
-    settings = {"frames": 3, **options}
 
     with pytest.raises(ValueError, match=next(iter(options))):
-        deck.animate_slide(animated_deck, module, name="cover_motion", **settings)
+        _animate(animated_deck, module, **options)
 
 
 @pytest.mark.parametrize(
@@ -794,7 +1041,7 @@ def test_animate_rejects_modules_outside_the_deck_or_not_python(
     (animated_deck / "src/figures/palette.txt").write_text("", encoding="utf-8")
 
     with pytest.raises(ValueError, match=message):
-        deck.animate_slide(animated_deck, module, name="cover_motion", frames=3)
+        _animate(animated_deck, module)
 
 
 def test_animate_refuses_to_replace_a_hand_written_master(animated_deck: Path) -> None:
@@ -805,21 +1052,37 @@ def test_animate_refuses_to_replace_a_hand_written_master(animated_deck: Path) -
     )
 
     with pytest.raises(FileExistsError, match="--force"):
-        deck.animate_slide(animated_deck, module, name="cover_motion", frames=3)
-    deck.animate_slide(animated_deck, module, name="cover_motion", frames=3, force=True)
+        _animate(animated_deck, module)
+
+
+def test_animate_force_replaces_a_hand_written_master(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck)
+    master = animated_deck / "assets/svg/cover_motion.svg"
+    master.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"/>', encoding="utf-8"
+    )
+
+    _animate(animated_deck, module, force=True)
 
     assert master.read_text(encoding="utf-8").startswith(deck.GENERATED_MARKER)
 
 
-def test_animate_replaces_its_own_or_identical_masters(animated_deck: Path) -> None:
+def test_animate_replaces_its_own_master_on_rerun(animated_deck: Path) -> None:
     module = _write_figure(animated_deck)
-    master = animated_deck / "assets/svg/cover_motion.svg"
-    deck.animate_slide(animated_deck, module, name="cover_motion", frames=3)
-    deck.animate_slide(animated_deck, module, name="cover_motion", frames=3)
+    _animate(animated_deck, module)
+
+    result = _animate(animated_deck, module)
+
+    assert result.master.read_text(encoding="utf-8").startswith(deck.GENERATED_MARKER)
+
+
+def test_animate_replaces_an_unmarked_master_identical_to_frame_zero(animated_deck: Path) -> None:
+    module = _write_figure(animated_deck)
+    master = _animate(animated_deck, module).master
     unmarked = master.read_text(encoding="utf-8").replace(deck.GENERATED_MARKER, "", 1)
     master.write_text(unmarked, encoding="utf-8")
 
-    deck.animate_slide(animated_deck, module, name="cover_motion", frames=3)
+    _animate(animated_deck, module)
 
     assert master.read_text(encoding="utf-8").startswith(deck.GENERATED_MARKER)
 
@@ -828,7 +1091,7 @@ def test_animate_rejects_a_master_without_viewbox(animated_deck: Path) -> None:
     module = _write_figure(animated_deck, viewbox=' width="480" height="222"')
 
     with pytest.raises(ValueError, match="viewBox"):
-        deck.animate_slide(animated_deck, module, name="cover_motion", frames=3)
+        _animate(animated_deck, module)
 
 
 def test_animate_rejects_frames_that_are_not_text(animated_deck: Path) -> None:
@@ -838,7 +1101,7 @@ def test_animate_rejects_frames_that_are_not_text(animated_deck: Path) -> None:
     )
 
     with pytest.raises(TypeError, match="str"):
-        deck.animate_slide(animated_deck, "src/figures/motion.py", name="cover_motion", frames=3)
+        _animate(animated_deck, "src/figures/motion.py")
 
 
 def test_animate_cli_reports_the_gif(
@@ -852,3 +1115,28 @@ def test_animate_cli_reports_the_gif(
 
     assert code == 0
     assert "cover_motion.gif" in capsys.readouterr().out
+
+
+def test_animate_cli_warns_when_every_frame_is_identical(
+    animated_deck: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    module = _write_figure(animated_deck, STILL)
+
+    deck.main(["animate", str(animated_deck), module, "--name", "cover_motion", "--frames", "3"])
+
+    assert "does not animate" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("motion", "expected"),
+    [(LINEAR, "warning: the loop jumps when it restarts"), (SAWTOOTH, "note: the 32 px tile")],
+    ids=["not-periodic", "sawtooth"],
+)
+def test_animate_cli_reports_loop_problems(
+    animated_deck: Path, capsys: pytest.CaptureFixture[str], motion: tuple[str, str], expected: str
+) -> None:
+    module = _write_figure(animated_deck, motion)
+
+    deck.main(["animate", str(animated_deck), module, "--name", "cover_motion", "--frames", "6"])
+
+    assert expected in capsys.readouterr().out
