@@ -35,7 +35,8 @@ skills directory.
 | `render <folder>` | Rasterize `assets/svg/*.svg` to 2x PNGs in `assets/png/` |
 | `build <folder>` | Assemble Keynote-compatible 16:9 `.pptx` and `dist/preview.html` |
 | `preview <folder>` | Rebuild `dist/preview.html` contact sheet only |
-| `check <folder>` | Validate manifest, notes sync, title lengths, PNGs, and Keynote OOXML |
+| `animate <folder> <module> --name <stem>` | Render a looping GIF and static SVG master from a figure's `build_frame(t)` |
+| `check <folder>` | Validate manifest, notes sync, title lengths, images (type, aspect, total size), and Keynote OOXML |
 
 ## 1. Scope and plan first
 
@@ -72,6 +73,22 @@ distinct ideas. Wait for user approval before drawing figures.
   resolution via `deck.py render` (`rsvg-convert`, with `cairosvg` fallback).
   Enforce legible typography (minimum 13-14 px logical font size), generous
   margins, and consistent semantic color roles from the chosen palette.
+- **Animated slides**: Animate only when the user asks, and on one or two slides
+  at most. Write a `build_frame(t)` function in `src/figures/` that returns the
+  slide's SVG for `t` in `[0, 1)`, with every moving value periodic in `t`
+  (period 1, such as `sin(2 * pi * t)`), then run `deck.py animate` and point
+  that slide's `image` in `deck.yaml` at the `.gif`. `animate` renders at the
+  viewBox size (1x by default, since GIF size grows with area), plays at
+  `--fps` from 0.002 to 50, writes `build_frame(0)` as the static master in
+  `assets/svg/`, and warns when every frame is identical. It also writes
+  `dist/<name>_frames/restart.png`: the last and first frames on top, and
+  below them, in magenta, the pixels that change when the loop restarts beside
+  the pixels that change in an ordinary step. A smooth loop shows two similar
+  lower panels. A loop that jumps shows extra or doubled shapes on the left,
+  unless the artwork is meant to change in steps at that point.
+  On one gradient-heavy cover, `--dither none` cut the GIF from 4.6 to 2.0 MiB
+  but banded the gradients. `animate` runs the module's code, so use it only on
+  decks you wrote or reviewed.
 - **Hybrid illustrations**: When anatomical, physical, or conceptual artwork
   clarifies a slide better than flat shapes, use an image-generation tool if the
   harness provides one to create text-free artwork matched to the slide
@@ -89,7 +106,8 @@ Initialize each deck workspace with `deck.py init <folder>`:
 
 - `deck.yaml`: deck title, subtitle, output `.pptx` path, font pair, hex
   palette, optional `cover` entry, and ordered `slides` list (`slide`, `tag`,
-  `image`, optional `accent`, `footer`, and `caption`).
+  `image`, optional `accent`, `footer`, and `caption`). Images live in
+  `assets/png/` and may be `.png`, `.gif`, `.jpg`, or `.jpeg`.
 - `notes/speaker_notes.md`: single canonical source of slide titles, subtitles,
   and speaker notes, formatted with `## Slide <N>: <Label>`, `**Title:** ...`,
   optional `**Subtitle:** ...`, and the notes as `- ` bullets or plain
@@ -107,8 +125,9 @@ Initialize each deck workspace with `deck.py init <folder>`:
    `deck.py render <folder>`.
 2. Open and inspect every rendered PNG visually after each generation or layout
    edit to catch colliding text, clipped badges, misdirected leader lines, or
-   cramped margins. Fix layout issues in SVG source and re-render before
-   assembling the deck.
+   cramped margins. For an animated slide, also inspect the sample frames and
+   `restart.png` in `dist/<name>_frames/`. Fix layout issues in SVG source and
+   re-render before assembling the deck.
 3. Run `deck.py build <folder>` to compile the 16:9 `.pptx` from `deck.yaml`,
    `notes/speaker_notes.md`, and `assets/png/`. The builder patches
    `ppt/presentation.xml` for Apple Keynote compatibility (inserting
@@ -116,4 +135,6 @@ Initialize each deck workspace with `deck.py init <folder>`:
    explicit 16:9 EMU dimensions without `type="screen4x3"`) and writes
    `dist/preview.html`.
 4. Run `deck.py check <folder>` (add `--strict` to fail on warnings such as
-   long titles) and resolve every reported issue before delivering the deck.
+   long titles, images stretched into a slot of another shape, or images
+   totaling more than `--max-media-mib`) and resolve every reported issue
+   before delivering the deck.
