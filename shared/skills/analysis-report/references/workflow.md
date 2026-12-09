@@ -24,10 +24,11 @@ from the page repository's root; `<page>` is the build script's `SLUG`, and
   Fix every error. Review every warning and change
   the text unless the rule allows the case; a decimal literal stands only as
   an illustrative constant or inside a quotation.
-- Then review the page as a skeptical reader: does each verdict follow from its
-  figure, does any size question end in a verdict, does any caption interpret,
-  does any sentence refer forward, does any number come from somewhere other
-  than the results. With a Critic persona available, run this pass through it.
+- Then review the page as a skeptical reader: for diagnostic units, does each
+  verdict follow from its figure and does any size question end in a verdict;
+  across the page, does any caption interpret, does any sentence refer
+  forward, does any number come from somewhere other than the results. With a
+  Critic persona available, run this pass through it.
 - Apply the author's decisions on each finding; the review proposes and the
   author accepts or declines.
 
@@ -76,8 +77,12 @@ git status --porcelain results/   # prints nothing
 
 When the upstream checkout is at the commit step 00 recorded, rerun step 00
 under the upstream's interpreter first and confirm `git status --porcelain
-data/` prints nothing too. A difference means an unseeded draw, unsorted
-output, or a timestamp; fix the step, then rerun the check.
+data/` prints nothing too. In an embedded subfolder that ran `00_import.py --source ..`,
+committing report edits advances `HEAD` past the snapshot commit, so skip
+rerunning step 00 during report-only determinism checks and rerun it only when
+re-snapshotting parent analysis outputs from a clean commit. A difference
+means an unseeded draw, unsorted output, or a timestamp; fix the step, then
+rerun the check.
 
 ## Fresh-environment check
 

@@ -1,5 +1,23 @@
 # Report title
 
+<#--
+Narrative mode: the starter below demonstrates diagnostic mode (precondition
+check, measurement, and tested explanations with verdicts).
+
+For expositional mode (pipeline walkthroughs, methodology reviews, benchmark
+tours, and deck-to-post write-ups), omit verdict directives and structure the
+middle sections around the design or empirical tour instead:
+  00 Background: scientific problem and goal (leave departures for later)
+  01 Setup: data, pipeline overview, optional corpus-funnel figure, optional
+     entity table, roadmap, and hover sentence (when a reference section exists)
+  02 Architecture or method walkthrough (prose-only subsections allowed)
+  03 Benchmark or empirical results (multi-paragraph explanations allowed)
+  04 Methodological departures or governance (prose-only subsections allowed)
+  05 Implications: bold-lead takeaways
+  06 Reproducibility
+  07 Equations and symbols (omit when the page uses no symbols)
+--#>
+
 ::: subtitle
 One or two sentences: the system studied, the quantity examined, and the question the page answers.
 :::

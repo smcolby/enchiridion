@@ -11,14 +11,25 @@ description: >
 # Analysis report page
 
 This skill produces one standalone HTML page that reports an analysis: the
-question, the setup, the evidence, and what follows. The page matches three
+context, the setup, the evidence, and what follows. The page matches three
 earlier reports in look ("Uncertain assays", "Uncertain uncertainties", and
 "Uncertain uncertainties, continued"). The visual system, the data-bound
-build, the prose conventions, the opening and closing sections, and the
-setup, figure, and result order of each unit of evidence are fixed. The
-sections between the setup and the implications follow the analysis: a
-benchmark comparison, an ablation sweep, and a hunt for the cause of a failure
-each produce a different middle.
+build, the prose conventions, and the opening and closing sections are fixed.
+The middle sections follow the analysis in one of two narrative modes (or a
+mix of them when a walkthrough includes a causal investigation):
+
+- **Diagnostic mode** fits anomaly hunts and causal investigations that test
+  candidate explanations. Each unit follows the three-part setup, figure, and
+  result or verdict order, with size questions and verdict questions in
+  separate sections and `Rejected` / `Partial` / `Accepted` badges on tested
+  explanations.
+- **Expositional mode** fits pipeline walkthroughs, methodology reviews,
+  benchmark tours, and deck-to-post write-ups. It uses plain narrative prose
+  with no verdict scaffolding, permits figures inside setup or architecture
+  sections (such as a corpus funnel in section 01), allows prose-only
+  subsections (such as methodological departures or governance) without
+  forcing a synthetic figure or stat row, and allows multi-paragraph
+  explanations when walking through a multi-part design.
 
 Each page is built from a repository: Markdown prose, an equations and
 symbols file, the analysis results as JSON, and chart code. A build script
@@ -46,14 +57,23 @@ Claude's Artifact tool) can publish the same file.
    upstream repository and commit when the expensive work lives elsewhere,
    and any earlier work the background links to. Ask for whichever is
    missing. Do not invent numbers.
-2. Read `references/structure.md` and outline the page: the fixed sections,
-   then one analysis section per question the analysis answers, in the order
-   a reader needs them. Mark the units that test a candidate cause of an
+2. Read `references/structure.md`, choose the narrative mode (diagnostic,
+   expositional, or mixed), and outline the page: the opening and closing
+   sections, then the middle sections in the order a reader needs them. In
+   diagnostic units, mark the subsections that test a candidate cause of an
    earlier result; only those end in a verdict.
-3. Scaffold the repository: copy `assets/scaffold/` to a new directory, rename
-   the project in `pyproject.toml`, the title in the README, and `SLUG` in the
-   build script with its Markdown file, then run `git init`, `uv lock`, and
-   `uv sync`. Read `references/repository.md`.
+3. Choose the hosting mode and scaffold the page (see `references/repository.md`):
+   - **Standalone repository:** copy `assets/scaffold/` to a new directory,
+     update the project in `pyproject.toml`, the title in `README.md`, and
+     `SLUG` in the build script with its Markdown file, then run `git init`,
+     `uv lock`, and `uv sync`.
+   - **Embedded subfolder** (such as `blog/` inside an analysis repository):
+     copy `assets/scaffold/` into the subfolder without running a nested
+     `git init`, update `pyproject.toml`, `README.md`, `AGENTS.md`, and
+     `SLUG`, run `uv lock` and `uv sync` inside the subfolder, run
+     `00_import.py --source ..` when snapshotting parent tables, check the
+     parent `.gitignore` so an unanchored `results/` rule does not mask
+     `<folder>/results/*.json`, and run any parent repository hygiene checks.
 4. Write the steps. Adapt `run/00_import.py` to the upstream table, or delete
    it when there is no upstream. Replace `run/01_example.py` with the analysis
    steps, each writing one results file, and list them in the build script's

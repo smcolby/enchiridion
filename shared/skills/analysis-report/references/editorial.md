@@ -42,8 +42,13 @@ the minimum.
 
 ## Results and verdicts
 
-- A result paragraph states what the figure shows, grouped by outcome, and
-  stops. It does not restate the setup.
+- In diagnostic mode, a result paragraph states what the figure shows, grouped
+  by outcome, and stops without restating the setup. In expositional mode,
+  prose after a figure may span multiple paragraphs when explaining a
+  multi-part design or empirical pattern.
+- The verdict rules apply strictly to diagnostic mode (and diagnostic
+  subsections in a mixed page). Expositional posts use plain empirical
+  summaries and do not invent verdicts.
 - A verdict answers a yes or no question: does a candidate cause account for
   an earlier result? Only a tested explanation ends in one, and each ends in
   exactly one: Rejected, Partial, or Accepted.

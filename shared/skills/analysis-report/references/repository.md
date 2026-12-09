@@ -1,11 +1,31 @@
 # Page repository
 
-Each report page has a dedicated repository. The page is a build output: nobody
-edits the HTML, and every change goes into a source and through a rebuild.
-`assets/scaffold/` is the starting point; copy it, then replace its example
-content. This file describes the layout, the steps, the source formats, and
+A report page is built from a self-contained source tree, hosted as a
+standalone repository or as an embedded subfolder (such as `blog/`) inside an
+analysis repository. The page is a build output: nobody edits the HTML, and
+every change goes into a source and through a rebuild. `assets/scaffold/` is
+the starting point; copy it, then replace its example content. This file
+describes the hosting modes, the layout, the steps, the source formats, and
 how to edit. The checks a page passes before delivery are in
 `references/workflow.md`.
+
+## Hosting modes
+
+- **Standalone repository:** Copy `assets/scaffold/` to a new directory, run
+  `git init`, `uv lock`, and `uv sync`, track `results/` in git, and ignore
+  `dist/`. The repository contains the page and nothing else, so cleaning up
+  one page cannot break another project.
+- **Embedded subfolder:** Copy `assets/scaffold/` into a subfolder (for
+  example `blog/`) inside an existing analysis repository without running a
+  nested `git init`. Retain a self-contained `pyproject.toml` and `uv.lock`
+  inside the subfolder, run `uv lock`, `uv sync`, and `uv run` from that
+  subfolder, and check whether the parent defines `[tool.uv.workspace]`.
+  Update the scaffold's `AGENTS.md` so it scopes instructions to the
+  subfolder. Check the parent `.gitignore`: an unanchored `results/` rule
+  silently ignores `<folder>/results/*.json`, so add a negation rule (such as
+  `!<folder>/results/`) when needed. Before committing, run any parent
+  repository hygiene checks (linting, pre-commit hooks, or CI gates) alongside
+  the page checks.
 
 ## Layout
 
@@ -22,9 +42,9 @@ how to edit. The checks a page passes before delivery are in
 | `site/js/NN-<name>.js` | The chart kit, one script per figure group, and the hover-definition script, loaded in file order |
 | `dist/<page>.html` | The built page, ignored by git |
 
-The page's repository contains the page and nothing else, so cleaning up one page
-cannot break another project. The generated `AGENTS.md` states that `dist/`
-is a build output.
+The page's directory contains the page and nothing else, so cleaning up one
+page cannot break another project. The generated `AGENTS.md` states that
+`dist/` is a build output.
 
 ## Steps
 
@@ -55,6 +75,11 @@ checkout. Step 00 can run under the upstream's interpreter when reading the
 table needs upstream code; its docstring says so, and it imports upstream
 modules inside `main()`. The build puts the records in scope as
 `provenance.<table>`, so the reproducibility section can quote the commit.
+
+In an embedded subfolder, run `00_import.py --source ..` from a clean parent
+analysis commit before committing edits inside the subfolder. Tracked edits
+inside the subfolder flip `source_dirty` to `true`, and later commits advance
+`HEAD` past the snapshot commit recorded in `provenance.<table>`.
 
 ## Numbers
 
