@@ -5,6 +5,21 @@ offers a dedicated tool or persona, the step says how it fits. Commands run
 from the page repository's root; `<page>` is the build script's `SLUG`, and
 `<skill>` is this skill's directory.
 
+## Verify before drafting
+
+Before drafting prose or `content/reference.yaml`, verify four invariants
+directly against the upstream source code rather than slide notes or README
+summaries:
+
+- **Formulas and signs:** exact algebraic definition and sign convention of
+  every derived metric.
+- **Splits and filters:** exact split boundaries, filter predicates, and
+  cutoff semantics (for example, distance versus similarity).
+- **Row-count reconciliation:** exact counts across total, filtered, and
+  per-subset tables.
+- **Protocol shifts:** any change in evaluation protocol across sections (such
+  as early stopping versus refit, or differing feature scopes).
+
 ## Draft
 
 - Work from the results: the JSON files in `results/` are the fact sheet.
@@ -24,44 +39,44 @@ from the page repository's root; `<page>` is the build script's `SLUG`, and
   Fix every error. Review every warning and change
   the text unless the rule allows the case; a decimal literal stands only as
   an illustrative constant or inside a quotation.
-- Then review the page as a skeptical reader: for diagnostic units, does each
-  verdict follow from its figure and does any size question end in a verdict;
-  across the page, does any caption interpret, does any sentence refer
-  forward, does any number come from somewhere other than the results. With a
-  Critic persona available, run this pass through it.
+- Then review the page as a skeptical reader (through a Critic persona when
+  available) against five checks:
+  1. **Code-vs-prose fidelity:** every formula, sign convention, count, and
+     filter matches upstream code and `results/`.
+  2. **Cross-section protocol consistency:** no undisclosed split, refit, or
+     scope shift across sections, and no forward references outside the setup
+     roadmap.
+  3. **Notation parity:** identical symbol spelling and `<sub>`/`<sup>`
+     formatting across prose, titles, legends, and tooltips; no backtick-wrapped
+     Jinja numbers; no interpretive captions.
+  4. **Responsive visual geometry:** distinct subpanel accent colors, complete
+     legends, dynamic axis bounds, and clean desktop and narrow-width layouts.
+  5. **Conditional gates:** in diagnostic units, each verdict follows from its
+     figure and no size question ends in a verdict; when an upstream contains
+     restricted records, zero restricted identifiers or raw rows appear in
+     `data/`, `results/`, or `dist/`.
 - Apply the author's decisions on each finding; the review proposes and the
   author accepts or declines.
 
 ## Render check
 
-Open the page in a browser and confirm:
+Run the bundled headless-Chrome checker from the page repository:
 
-- No errors in the console. With headless Chrome, check a copy of the page
-  with an error collector as the first element of `<head>` and a report at the
-  end of `<body>`, then read the report from the dumped DOM:
+```sh
+python <skill>/scripts/check_render.py dist/<page>.html --screenshots /tmp/render-shots
+```
 
-  ```html
-  <script>window.__e = []; window.onerror = (m, u, l) => { window.__e.push(m + ' @' + l); };</script>
-  <!-- ... page ... -->
-  <script>window.addEventListener('load', () => setTimeout(() => {
-    const d = document.createElement('pre'); d.id = 'ERRS';
-    d.textContent = JSON.stringify(window.__e); document.body.appendChild(d);
-  }, 300));</script>
-  ```
+The script tests three instrumented scratch copies without modifying `dist/`:
+dark theme at desktop width, light theme at desktop width, and a narrow 360px
+`.page` constraint (avoiding headless Chrome's minimum window width floor and
+`file://` iframe limits). Confirm:
 
-  ```sh
-  chrome --headless=new --virtual-time-budget=3000 --dump-dom file:///path/to/copy.html | grep -o '<pre id="ERRS">[^<]*'
-  ```
-
-- Every figure draws in the dark and light themes. Apply `data-theme="dark"` and then
-  `data-theme="light"` on `<html>` in the copy; headless Chrome reports a light
-  system preference, so an unpinned page renders light.
-- For a full-page screenshot, use a window taller than the page, such as
-  `--window-size=800,6000 --screenshot=page.png`.
-- At a narrow width, the page does not scroll sideways. Headless Chrome clamps
-  windows below about 500px, so measure `document.documentElement.scrollWidth`
-  against `innerWidth` or use device emulation, rather than trusting a narrow
-  screenshot.
+- Zero JavaScript console errors or unhandled rejections across all three views.
+- Zero horizontal overflow (`scrollWidth <= clientWidth`), including at phone
+  width.
+- Every `<canvas>` renders with non-zero dimensions in dark and light themes;
+  inspect the saved screenshots in `/tmp/render-shots` for clipped labels,
+  contrast issues, or overlapping marks.
 - Hovering a symbol shows its definition, and clicking it jumps to its row.
 
 ## Determinism check

@@ -17,17 +17,19 @@ Markdown source for each element.
 ## Sections
 
 Each section is an `<h2>` with an id and a step number:
-`<h2 id="s03"><span class="step-num">03</span> Title</h2>`. Sections are
-separated by `<hr>`. Main sections use ids `s00`, `s01`, and so on; the closing
-sections use the ids `reproducibility`, `reference`, and `appendix`. Section
-titles are written by the author; the titles below describe each section's
-job.
+`<h2 id="s3"><span class="step-num">3</span> Title</h2>`. Sections are
+separated by `<hr>`. New pages default to 1-indexed numbering (`1` through `N`
+with ids `s1`, `s2`, and so on); zero-padded 0-indexed numbering (`00` through
+`0N` with ids `s00`, `s01`) remains supported for continuity with earlier
+entries in a series. The closing sections use the ids `reproducibility`,
+`reference`, and `appendix`. Section titles are written by the author; the
+titles below describe each section's job.
 
 | Step | Job | Required |
 |---|---|---|
-| 00 | Background: what prompted the analysis, links to earlier work when there is any, and the question or scope | Yes |
-| 01 | Setup: data, model, or pipeline overview, the entity table (when comparing distinct entities), a one-sentence roadmap, and the hover sentence (when a reference section is present) | Yes |
-| 02 onward | Analysis sections: one question or topic each, chosen and ordered by the analysis | At least one |
+| 1 | Background: what prompted the analysis, links to earlier work when there is any, and the question or scope | Yes |
+| 2 | Setup: data, model, or pipeline overview, the entity table (when comparing distinct entities), a one-sentence roadmap, and the hover sentence (when a reference section is present) | Yes |
+| 3 onward | Analysis sections: one question or topic each, chosen and ordered by the analysis | At least one |
 | Next | Implications: bold-lead paragraphs, one recommendation or consequence each | Yes |
 | Next | Reproducibility: the page's repository or subfolder, the upstream commit, the environment, and a table of scripts | Yes |
 | Next | Equations and symbols: the equation table, the symbol table, and the source legend | When the page uses symbols |
@@ -35,12 +37,15 @@ job.
 
 Steps run without gaps. When a section is added or removed, renumber the
 steps and update every section link and the hover sentence to match. Section
-ids match the step numbers (`s02` for step 02). Subsections are `<h3>`, with
-an id when anything links to them.
+ids match the step numbers (`s3` for step 3, or `s03` when zero-padded).
+Subsections are `<h3>`, with an id when anything links to them.
 
-Background sections stay focused on the scientific problem and goal. Leave
-methodological departures or design comparisons for dedicated later sections
-when the narrative calls for them.
+Background sections stay focused on the scientific problem and goal. For
+standalone expositional posts aimed at broader readers, establish real-world
+stakes, what standard approaches miss, and the scope of the walkthrough before
+introducing data or architecture tables. Leave methodological departures or
+design comparisons for dedicated later sections when the narrative calls for
+them.
 
 ## Invariants versus narrative modes
 
@@ -59,10 +64,26 @@ a diagnostic section when a walkthrough includes a causal investigation):
 - **Expositional mode** (pipeline walkthroughs, methodology reviews, benchmark
   tours, and deck-to-post write-ups): uses plain narrative prose with no
   verdict scaffolding, permits figures inside setup or architecture sections
-  (such as a corpus funnel in section 01), allows prose-only subsections (such
+  (such as a corpus funnel in section 2), allows prose-only subsections (such
   as methodological departures or governance) without forcing a synthetic
   figure or stat row, and permits multi-paragraph explanation when walking
   through a multi-part design.
+
+When outlining an expositional post (especially from a slide deck or multi-part
+project), apply three scoping rules before writing:
+
+- **Throughline filter:** separate the core throughline (the single problem
+  the post solves), motivational framing (two to three paragraphs in
+  Background, prose only), and internal-reporting trivia (excluded unless
+  load-bearing for an engineering claim, then compressed to one or two
+  sentences).
+- **Causal tooling placement:** weave software and tooling into the pipeline
+  stage where each tool executes rather than adding a standalone tooling
+  section that interrupts causal order.
+- **Figure-leverage check:** prefer continuous tradeoffs, distributions, or
+  spatial grids over bar charts of a few scalar products (which belong in
+  prose or a compact Markdown table), and verify upfront that every planned
+  figure split has exact denominators in the source data.
 
 ## Setup section
 
@@ -71,8 +92,8 @@ a diagnostic section when a walkthrough includes a causal investigation):
   its counts. Each row has `data-sym` so the entity's chip shows its
   description on hover. Omit the entity table when an expositional page walks
   through a single pipeline without comparing distinct entities.
-- In expositional mode, section 01 may include an overview or corpus-funnel
-  figure alongside the setup prose.
+- In expositional mode, the Setup section may include an overview or
+  corpus-funnel figure alongside the setup prose.
 - The roadmap is one sentence that links each later section by number and
   says nothing about what the sections find.
 - When the page includes an `Equations and symbols` section, the hover

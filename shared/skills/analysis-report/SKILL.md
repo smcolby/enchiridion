@@ -50,6 +50,7 @@ Claude's Artifact tool) can publish the same file.
 | `references/editorial.md` | Rules for prose, captions, result paragraphs, verdicts, and numbers |
 | `references/workflow.md` | Drafting, review, render and reproducibility checks, delivery, and revisions |
 | `scripts/check_page.py` | A standard-library checker for the mechanical rules |
+| `scripts/check_render.py` | A standard-library headless-Chrome checker for dark, light, and narrow views |
 
 ## Procedure
 
@@ -61,33 +62,43 @@ Claude's Artifact tool) can publish the same file.
    expositional, or mixed), and outline the page: the opening and closing
    sections, then the middle sections in the order a reader needs them. In
    diagnostic units, mark the subsections that test a candidate cause of an
-   earlier result; only those end in a verdict.
+   earlier result; only those end in a verdict. In expositional mode, apply the
+   throughline filter (core problem, brief background, and omit non-load-bearing
+   internal caveats), weave tooling into the stage where each tool runs, and
+   confirm each planned figure has high visual leverage and exact source
+   denominators before coding charts.
 3. Choose the hosting mode and scaffold the page (see `references/repository.md`):
    - **Standalone repository:** copy `assets/scaffold/` to a new directory,
      update the project in `pyproject.toml`, the title in `README.md`, and
      `SLUG` in the build script with its Markdown file, then run `git init`,
      `uv lock`, and `uv sync`.
    - **Embedded subfolder** (such as `blog/` inside an analysis repository):
+     inspect parent `tests/`, lint configs, and pre-commit hooks first, then
      copy `assets/scaffold/` into the subfolder without running a nested
-     `git init`, update `pyproject.toml`, `README.md`, `AGENTS.md`, and
-     `SLUG`, run `uv lock` and `uv sync` inside the subfolder, run
-     `00_import.py --source ..` when snapshotting parent tables, check the
-     parent `.gitignore` so an unanchored `results/` rule does not mask
-     `<folder>/results/*.json`, and run any parent repository hygiene checks.
+     `git init`. Update `pyproject.toml`, `README.md`, `AGENTS.md`, and
+     `SLUG`, and run `uv lock` and `uv sync` inside the subfolder. If the
+     parent `.gitignore` has an unanchored `results/` rule, add and commit a
+     negation rule (`!<folder>/results/`) on the parent repository before
+     running `00_import.py --source ..` so provenance captures a clean commit.
 4. Write the steps. Adapt `run/00_import.py` to the upstream table, or delete
    it when there is no upstream. Replace `run/01_example.py` with the analysis
    steps, each writing one results file, and list them in the build script's
    `RESULTS` table. Run them.
-5. Draft the prose in `content/<page>.md` against `references/editorial.md`,
-   writing every analysis-derived number as a template expression. Fill
-   `content/reference.yaml` as each symbol enters the text. Draw each figure
-   in `site/` from `BUNDLE`.
-6. Build with the last step, then run this skill's checker from the page
-   repository,
-   `python <skill>/scripts/check_page.py dist/<page>.html --source content/<page>.md`,
-   and fix every error. Review each warning; a warning can stand only when the
-   rule allows the case.
-7. Run the render, determinism, and fresh-environment checks in
+5. Verify four invariants directly against the upstream source code (not slide
+   notes or README summaries) before writing prose or `content/reference.yaml`:
+   exact algebraic formulas and sign conventions for every derived metric,
+   exact split, filter, and cutoff semantics, row-count reconciliation across
+   total and subset tables, and any protocol shift across sections.
+6. Draft the prose in `content/<page>.md` against `references/editorial.md`,
+   writing every analysis-derived number as a plain Jinja expression (not in
+   backticks). Fill `content/reference.yaml` as each symbol enters the text.
+   Draw each figure in `site/` from `BUNDLE`.
+7. Build with the last step, then run the checkers from the page repository:
+   `python <skill>/scripts/check_page.py dist/<page>.html --source content/<page>.md`
+   and `python <skill>/scripts/check_render.py dist/<page>.html`. Fix every
+   error and review every warning; a warning stands only when the rule allows
+   the case.
+8. Run the determinism and fresh-environment checks and Critic rubric in
    `references/workflow.md`, commit the sources and results, and deliver the
    page from `dist/` as described there.
 

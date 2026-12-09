@@ -58,7 +58,7 @@ figure's partial.
   <div class="chart-title">What is plotted against what</div>
   <canvas id="fig-x" height="280" role="img" aria-label="Plain description of the figure"></canvas>
   <div class="chart-tags"><span class="tag dot e-alpha">Alpha</span></div>
-  <div class="chart-legend">Shaded: the reference range. Filled: outside it.</div>
+  <div class="chart-legend">Shaded band marks the reference range. Filled points fall outside it.</div>
   <div class="chart-caption">x: the quantity on the horizontal axis.</div>
 </div>
 ```
@@ -114,9 +114,10 @@ Draw figures on `<canvas>` with the chart kit in `site/js/00-chart-kit.js`,
 from the results in `BUNDLE`:
 
 - `figure(id, draw)` registers a figure; `draw(ctx, W, pts)` paints it at
-  width `W` and pushes `{x, y, html}` hover points into `pts`. The hover
-  tooltip shows the text before the first `&emsp;` as a heading and each later
-  field on a separate row.
+  width `W` and pushes `{x, y, html}` hover points or `{x, y, w, h, html}`
+  hover rectangles (for bars, stacked segments, and grid cells) into `pts`.
+  The hover tooltip shows the text before the first `&emsp;` as a heading and
+  each later field on a separate row.
 - `frame(ctx, box, xRange, yRange, xTitle, yTitle, opts)` draws the grid,
   ticks, and axis titles and returns the scales `xS` and `yS`. Axis titles
   accept `_x` subscripts.
@@ -126,8 +127,9 @@ from the results in `BUNDLE`:
   magnitude-appropriate step when `step` is omitted. Prefer `niceRange` over
   hardcoded axis bounds so plotted points and bootstrap intervals are not
   silently clipped.
-- `shadeRange`, `marker` (filled, hollow, or half), `alpha`, and `colorOf`
-  cover the common marks.
+- `shadeRange`, `marker` (filled, hollow, or half), `alpha`, `contrastText`
+  (WCAG contrast-aware label color on any hex fill), and `colorOf` cover the
+  common marks.
 - Read colors from `C` (filled from the tokens), not from literal colors, so
   figures redraw correctly when the theme changes.
 - Format a value drawn on the canvas with `fixed(v, d)` or `pct(v, d)`, which
@@ -136,3 +138,21 @@ from the results in `BUNDLE`:
 Use consistent marks across a page: one color per entity, filled markers for
 the flagged state, hollow for the unflagged state, half-filled when replicates
 disagree, and a neutral shaded band for a reference range.
+
+### Responsive and multi-panel chart checklist
+
+- Assign distinct accent colors across subpanels of one figure; do not reuse
+  one accent color for two different series inside the same figure.
+- Document every visual encoding (each panel's series, error bars, filled
+  versus hollow marks, and dashed reference lines) in the legend or reading
+  guide.
+- Compute continuous axis bounds with `niceRange` (no manual clamping) and
+  grid ticks with `ticks()`. Gate text drawn inside bars with
+  `ctx.measureText` rather than fixed pixel cutoffs, enforce a minimum visible
+  width for small non-zero bars, and place negative-bar value labels on the
+  negative side of the bar.
+- When interactive controls toggle metrics on a sorted chart, re-sort rows
+  dynamically in JavaScript so the rendered order matches the caption.
+- Verify layouts at desktop (~670px) and phone (~360px) widths. For
+  horizontal-bar or row-label charts, switch below `W < 460` to
+  label-above-bar or compact labels and center x-axis titles on `W / 2`.

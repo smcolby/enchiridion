@@ -15,17 +15,19 @@ how to edit. The checks a page passes before delivery are in
   `git init`, `uv lock`, and `uv sync`, track `results/` in git, and ignore
   `dist/`. The repository contains the page and nothing else, so cleaning up
   one page cannot break another project.
-- **Embedded subfolder:** Copy `assets/scaffold/` into a subfolder (for
-  example `blog/`) inside an existing analysis repository without running a
-  nested `git init`. Retain a self-contained `pyproject.toml` and `uv.lock`
-  inside the subfolder, run `uv lock`, `uv sync`, and `uv run` from that
-  subfolder, and check whether the parent defines `[tool.uv.workspace]`.
-  Update the scaffold's `AGENTS.md` so it scopes instructions to the
-  subfolder. Check the parent `.gitignore`: an unanchored `results/` rule
-  silently ignores `<folder>/results/*.json`, so add a negation rule (such as
-  `!<folder>/results/`) when needed. Before committing, run any parent
-  repository hygiene checks (linting, pre-commit hooks, or CI gates) alongside
-  the page checks.
+- **Embedded subfolder:** Inspect the parent repository's `tests/`, lint
+  configs, and pre-commit hooks before copying scaffold files, so keyword or
+  hygiene rules do not surprise you later. Copy `assets/scaffold/` into a
+  subfolder (for example `blog/`) without running a nested `git init`. Retain
+  a self-contained `pyproject.toml` and `uv.lock` inside the subfolder, run
+  `uv lock`, `uv sync`, and `uv run` from that subfolder, and check whether
+  the parent defines `[tool.uv.workspace]`. Update the scaffold's `AGENTS.md`
+  so it scopes instructions to the subfolder. Check the parent `.gitignore`:
+  an unanchored `results/` rule silently ignores `<folder>/results/*.json`, so
+  add and commit a negation rule (such as `!<folder>/results/`) on the parent
+  repository before running `00_import.py --source ..` so the initial
+  provenance record captures `"source_dirty": false`. Before committing report
+  changes, run any parent repository hygiene checks alongside the page checks.
 
 ## Layout
 
@@ -77,14 +79,21 @@ modules inside `main()`. The build puts the records in scope as
 `provenance.<table>`, so the reproducibility section can quote the commit.
 
 In an embedded subfolder, run `00_import.py --source ..` from a clean parent
-analysis commit before committing edits inside the subfolder. Tracked edits
-inside the subfolder flip `source_dirty` to `true`, and later commits advance
-`HEAD` past the snapshot commit recorded in `provenance.<table>`.
+analysis commit (after committing any parent `.gitignore` updates) before
+committing edits inside the subfolder. Tracked edits inside the subfolder flip
+`source_dirty` to `true`, and later commits advance `HEAD` past the snapshot
+commit recorded in `provenance.<table>`.
+
+When an upstream repository contains restricted or proprietary subsets, export
+strictly aggregate summaries in `00_import.py` and pair it with a regression
+test in `tests/` asserting that zero restricted identifiers or raw records
+appear in `data/`, `results/`, or `dist/`.
 
 ## Numbers
 
-The prose and `reference.yaml` pass through Jinja with the results in scope,
-and every analysis-derived number is an expression:
+The prose and text fields of `reference.yaml` pass through Jinja with the
+results in scope, and every analysis-derived number is written as a plain
+Jinja expression (not wrapped in backticks):
 
 ```markdown
 The rank correlation is {{ cal.rho | f2 }} across {{ cal.n | thousands }} compounds.
@@ -133,7 +142,7 @@ two can differ slightly.
 |---|---|
 | Page title | `# Title` (also the `<title>`) |
 | Subtitle | `::: subtitle` |
-| Numbered section | `## 03 Title {#s03}`; end sections use `{#reproducibility}`, `{#reference}`, `{#appendix}` |
+| Numbered section | `## 3 Title {#s3}` (or zero-padded `## 03 Title {#s03}`); end sections use `{#reproducibility}`, `{#reference}`, `{#appendix}` |
 | Subsection | `### Title {#id}` |
 | Section rule | `---` |
 | Figure panel | `::: figure NAME [ID] "Title"`, with the body paragraphs as the reading guide |
@@ -150,6 +159,7 @@ two can differ slightly.
 | Equation and symbol tables | `::: reference equations` and `::: reference symbols` |
 | Symbol with a subscript | `` `σ_i` `` in code; only an underscore after a single letter starts a subscript, so `model_sigma` and `run/01_fit.py` render unchanged |
 | Formula linked to its equation | `` `m = f(x_i)`{eq=eq-metric} `` |
+| Literal code without hover lookup | `[`M`]{.no-def}` or `<code class="no-def">` in partials |
 
 Directives nest when the outer fence has more colons (`::::`). Raw HTML in the
 prose is a build error. Interactive controls and swatch legends belong in the
@@ -172,11 +182,14 @@ in a dedicated partial.
 
 Equation sides use a small notation: `{y_i}` is a symbol linked to its
 definition, `_{...}` and `^{...}` are a subscript and a superscript, and
-`frac{A}{B}` is a stacked fraction. The same file renders the tables, the
-legend, and the hover definitions, and the build fails when an equation links
-a symbol with no row, a symbol uses a badge outside the legend, or the legend
-explains a badge nothing uses. Write each value single-quoted on one line, so
-people can edit the file by hand.
+`frac{A}{B}` is a stacked fraction. The build parses YAML first and runs Jinja
+only on prose fields (`label`, `description`, `meaning`, `default`, and
+`sources` text), leaving equation `lhs` and `rhs` strings untouched so nested
+braces such as `frac{{a}}{{b}}` do not collide with Jinja. The same file
+renders the tables, the legend, and the hover definitions, and the build fails
+when an equation links a symbol with no row, a symbol uses a badge outside the
+legend, or the legend explains a badge nothing uses. Write each value
+single-quoted on one line, so people can edit the file by hand.
 
 ## Determinism
 
