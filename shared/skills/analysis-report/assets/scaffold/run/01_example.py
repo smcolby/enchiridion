@@ -3,7 +3,7 @@
 Writes results/example.json: for each entity, the compound count n, the metric
 m (the mean of n simulated values), the spread of those values, and the
 z-score of m against a reference value with whether it falls inside the
-reference range. Sections 01 to 04 of the starter page read it. The draw is
+reference range. Sections 2 to 5 of the starter page read it. The draw is
 seeded, so a rerun reproduces the file.
 """
 

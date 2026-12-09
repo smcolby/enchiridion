@@ -26,7 +26,7 @@ more colons.
 
 Inline additions:
 
-- ``## 03 Title {#s03}`` is a numbered section heading.
+- ``## 3 Title {#s3}`` (or ``## 03 Title {#s03}``) is a numbered section heading.
 - In inline code, an underscore after a single letter starts a subscript, so
   the code span ``σ_i`` renders as σ with subscript i, while ``model_sigma``
   and ``run/01_fit.py`` render unchanged.
@@ -63,7 +63,7 @@ DIRECTIVE_OPEN = re.compile(
 SPAN = re.compile(r"\[([^\]\n]+)\]\{((?:\.[\w-]+\s*)+)\}")
 CODE = re.compile(r'<code(?: eq="([\w-]+)")?>(.*?)</code>', re.DOTALL)
 SUBSCRIPT = re.compile(r"(?<![\ẁ-ͯ])([^\W\d_][̀-ͯ]*)_([A-Za-z0-9]+)(?![A-Za-z0-9_])")
-STEP_HEADING = re.compile(r'<h2 id="([^"]+)">(\d\d[a-z]?) ')
+STEP_HEADING = re.compile(r'<h2 id="([^"]+)">(\d{1,2}[a-z]?) ')
 RAW_HTML = re.compile(r"<!--|</?[A-Za-z][\w-]*(?:\s[^<>]*)?/?>")
 CODE_SPAN = re.compile(r"(`+).+?\1")
 FENCE = re.compile(r"^\s*(```|~~~)")

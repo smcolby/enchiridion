@@ -53,6 +53,12 @@ def test_step_heading_gets_its_number_badge():
     assert html == '<h2 id="s04"><span class="step-num">04</span> The one-flip problem</h2>'
 
 
+def test_single_digit_step_heading_gets_its_number_badge():
+    html = render.markdown_fragment("## 3 Where each entity falls {#s3}")
+
+    assert html == '<h2 id="s3"><span class="step-num">3</span> Where each entity falls</h2>'
+
+
 def test_entity_span_becomes_a_chip():
     html = render.markdown_fragment("[Alpha]{.e-alpha} rises.", ENTITIES)
 

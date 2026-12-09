@@ -90,3 +90,40 @@ def test_entity_css_colors_each_chip():
     ref = {"entities": [{"key": "a", "label": "A", "color": "pink", "description": "x"}]}
 
     assert reference.entity_css(reference.entities(ref)) == "  .tag.e-a { color: var(--pink); }\n"
+
+
+def test_render_reference_fields_preserves_nested_equation_braces():
+    raw = {
+        "entities": [{"key": "a", "label": "Alpha", "color": "cyan", "description": "n={{ n }}"}],
+        "sources": {"Computed": "across {{ n }} rows."},
+        "equations": [
+            {
+                "id": "eq-frac",
+                "label": "Ratio over {{ n }}",
+                "lhs": "{m}",
+                "op": "=",
+                "rhs": "frac{{a}}{{b}}",
+            }
+        ],
+        "symbols": [
+            {
+                "symbol": "a",
+                "keys": ["a"],
+                "meaning": "Numerator ({{ n }})",
+                "source": "Computed",
+                "default": "{{ n }}",
+            },
+            {"symbol": "b", "keys": ["b"], "meaning": "Denominator", "source": "Computed"},
+            {"symbol": "m", "keys": ["m"], "meaning": "Ratio", "source": "Computed"},
+        ],
+    }
+
+    rendered = reference.render_reference_fields(raw, lambda s: s.replace("{{ n }}", "42"))
+
+    assert rendered["entities"][0]["description"] == "n=42"
+    assert rendered["sources"]["Computed"] == "across 42 rows."
+    assert rendered["equations"][0]["label"] == "Ratio over 42"
+    assert rendered["equations"][0]["rhs"] == "frac{{a}}{{b}}"
+    assert rendered["symbols"][0]["meaning"] == "Numerator (42)"
+    assert rendered["symbols"][0]["default"] == "42"
+    assert 'class="frac"' in reference.equations_table(rendered)

@@ -1,6 +1,7 @@
 # Entities, equations, and symbols for the reference section and the page's hover definitions
 # Equation sides: {x_i} is a linked symbol, _{...} and ^{...} are sub- and superscripts, frac{A}{B} a fraction
-# Text fields are inline Markdown and can quote results with Jinja, as the prose does
+# Text fields (label, description, meaning, default, sources) render through Jinja after YAML parsing,
+# leaving equation lhs and rhs strings untouched so nested braces like frac{{a}}{{b}} do not collide
 # Write every value single-quoted on one line, and write a literal quote as two ('it''s')
 
 entities:

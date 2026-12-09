@@ -68,9 +68,10 @@ def build() -> str:
     context["provenance"] = page_data.read_provenance()
     env = render.jinja_environment(SITE / "figures")
 
-    # Render the reference, whose text can quote results too
-    ref = yaml.safe_load(
-        render.render_template(env, (CONTENT / "reference.yaml").read_text("utf-8"), context)
+    # Parse YAML first and render Jinja only on text fields so equation braces stay raw
+    raw_ref = yaml.safe_load((CONTENT / "reference.yaml").read_text("utf-8"))
+    ref = reference_module.render_reference_fields(
+        raw_ref, lambda text: render.render_template(env, text, context)
     )
     entities = reference_module.entities(ref)
     tables = {

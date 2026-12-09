@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import html
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from render import Entity, RenderError, inline_fragment
@@ -31,6 +31,66 @@ SOURCES = {
     "Notation": "src-notation",
 }
 COLORS = ("orange", "pink", "cyan", "purple", "muted", "fg", "green", "yellow", "red")
+
+
+def render_reference_fields(
+    reference: Mapping[str, Any], render_text: Callable[[str], str]
+) -> dict[str, Any]:
+    """Render Jinja templates inside prose fields of a parsed reference mapping.
+
+    Equation ``lhs`` and ``rhs`` strings use brace notation such as
+    ``frac{{a}}{{b}}``, so parsing YAML first and rendering only text fields
+    prevents Jinja brace collisions.
+
+    Parameters
+    ----------
+    reference : mapping of str to Any
+        Parsed contents of ``content/reference.yaml``.
+    render_text : callable
+        Function accepting one string and returning the rendered text.
+
+    Returns
+    -------
+    dict of str to Any
+        A shallow copy of ``reference`` with prose fields rendered.
+    """
+    out: dict[str, Any] = dict(reference)
+    if "entities" in out:
+        out["entities"] = [
+            {
+                **entry,
+                **{
+                    k: render_text(str(entry[k]))
+                    for k in ("label", "description")
+                    if entry.get(k) is not None
+                },
+            }
+            for entry in out["entities"]
+        ]
+    if "sources" in out:
+        out["sources"] = {badge: render_text(str(text)) for badge, text in out["sources"].items()}
+    if "equations" in out:
+        out["equations"] = [
+            {**entry, "group": render_text(str(entry["group"]))}
+            if "group" in entry
+            else {**entry, "label": render_text(str(entry["label"]))}
+            for entry in out["equations"]
+        ]
+    if "symbols" in out:
+        out["symbols"] = [
+            {**entry, "group": render_text(str(entry["group"]))}
+            if "group" in entry
+            else {
+                **entry,
+                **{
+                    k: render_text(str(entry[k]))
+                    for k in ("meaning", "default")
+                    if entry.get(k) is not None
+                },
+            }
+            for entry in out["symbols"]
+        ]
+    return out
 
 
 def entities(reference: Mapping[str, Any]) -> dict[str, Entity]:
