@@ -120,6 +120,12 @@ from the results in `BUNDLE`:
 - `frame(ctx, box, xRange, yRange, xTitle, yTitle, opts)` draws the grid,
   ticks, and axis titles and returns the scales `xS` and `yS`. Axis titles
   accept `_x` subscripts.
+- `niceRange(values, padFrac = 0.08, step = null)` computes rounded `[lo, hi]`
+  axis bounds covering all finite values in `values` (such as plotted points
+  and confidence interval endpoints) with padding, auto-selecting a
+  magnitude-appropriate step when `step` is omitted. Prefer `niceRange` over
+  hardcoded axis bounds so plotted points and bootstrap intervals are not
+  silently clipped.
 - `shadeRange`, `marker` (filled, hollow, or half), `alpha`, and `colorOf`
   cover the common marks.
 - Read colors from `C` (filled from the tokens), not from literal colors, so

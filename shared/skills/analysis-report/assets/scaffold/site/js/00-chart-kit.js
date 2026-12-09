@@ -77,6 +77,29 @@ function ticks(lo, hi, n) {
   return covering(steps[i]);
 }
 
+// Compute rounded [lo, hi] axis bounds covering finite values with padding
+function niceRange(values, padFrac = 0.08, step = null) {
+  const finite = values.filter(Number.isFinite);
+  if (!finite.length) return [0, 1];
+  let lo = Math.min(...finite), hi = Math.max(...finite);
+  const span = hi - lo;
+  if (span === 0) {
+    const bump = step && step > 0 ? step : (Math.abs(lo) * padFrac || 1);
+    lo -= bump; hi += bump;
+  } else {
+    lo -= span * padFrac; hi += span * padFrac;
+  }
+  let s = step && step > 0 ? step : null;
+  if (s === null) {
+    const raw = (hi - lo) / 12, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    s = [1, 2, 5, 10].map(m => m * mag).find(v => v >= raw) || mag;
+  }
+  const dec = Math.min(12, Math.max(0, -Math.floor(Math.log10(s)) + 2));
+  const outLo = Math.floor(lo / s + 1e-9) * s;
+  const outHi = Math.ceil(hi / s - 1e-9) * s;
+  return [+outLo.toFixed(dec), +outHi.toFixed(dec)];
+}
+
 // Draw a framed plot area with grid, ticks, and axis titles; return its scales
 function frame(ctx, box, xr, yr, xTitle, yTitle, opts = {}) {
   const lx = v => opts.logX ? Math.log10(v) : v;
