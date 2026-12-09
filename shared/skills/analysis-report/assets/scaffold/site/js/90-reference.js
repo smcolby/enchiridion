@@ -46,8 +46,12 @@
     return DEFS[k] || DEFS[stripped] || DEFS[k.split('_')[0]] || DEFS[stripped.split('_')[0]];
   };
 
+  // Skip substring matching on non-equation code that looks like paths, CLI flags, quotes, or bracketed literals
+  const NON_MATH = /(?:[^\s]\/[^\s]|--|["'[\]]|^\s*-[A-Za-z]\s)/;
+
   // List the definitions for a name, a symbol, or a formula, with a formula's equation first
   function defsFor(el) {
+    if (el.classList.contains('no-def')) return [];
     if (el.classList.contains('sym')) {
       const d = lookup(el.dataset.key);
       return d ? [d] : [];
@@ -60,6 +64,7 @@
     if (!el.dataset.eq) {
       if (DEFS[raw]) return [DEFS[raw]];
       if (DEFS[stripped]) return [DEFS[stripped]];
+      if (NON_MATH.test(raw)) return [];
     }
     const eq = el.dataset.eq && EQS[el.dataset.eq] ? [EQS[el.dataset.eq]] : [];
     const rawFound = TOKENS ? (raw.match(TOKENS) || []).map(lookup).filter(Boolean) : [];
@@ -69,7 +74,7 @@
   }
   function defTarget(node) {
     const el = node && node.closest && node.closest('code, .tag, .eqtable .sym');
-    if (!el || el.closest('.symtable td:first-child, .entity-table td:first-child, .tooltip')) return null;
+    if (!el || el.classList.contains('no-def') || el.closest('.symtable td:first-child, .entity-table td:first-child, .tooltip, .no-def')) return null;
     return defsFor(el).length ? el : null;
   }
 
