@@ -41,6 +41,12 @@ def test_greek_symbol_with_word_subscript():
     assert render.markdown_fragment("`σ_null`") == "<p><code>σ<sub>null</sub></code></p>"
 
 
+def test_subscript_leaves_trailing_superscript_outside_sub():
+    html = render.markdown_fragment("Compare `R_0²` against `R_1²`.")
+
+    assert html == "<p>Compare <code>R<sub>0</sub>²</code> against <code>R<sub>1</sub>²</code>.</p>"
+
+
 def test_step_heading_gets_its_number_badge():
     html = render.markdown_fragment("## 04 The one-flip problem {#s04}")
 

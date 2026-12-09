@@ -36,6 +36,14 @@ def test_math_escapes_comparison_signs():
     assert reference.math_html("{m} < 1") == '<span class="sym" data-key="m">m</span> &lt; 1'
 
 
+@pytest.mark.parametrize(
+    ("symbol", "expected"),
+    [("R_0²", "R<sub>0</sub>²"), ("ΔR_0²", "ΔR<sub>0</sub>²"), ("R²", "R²")],
+)
+def test_symbol_html_leaves_superscript_outside_sub(symbol: str, expected: str) -> None:
+    assert reference.symbol_html(symbol) == expected
+
+
 def test_equation_row_links_its_symbols():
     html = reference.equations_table(_reference())
 

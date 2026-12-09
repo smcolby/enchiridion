@@ -102,10 +102,11 @@ DASH_RE = re.compile("[\u2013\u2014]|(?<!-)--(?!-)")
 PLACEHOLDER_RE = re.compile("\\s*[\u2013\u2014-]\\s*")
 
 # Spans of a prose source that may contain a literal number: template expressions,
-# code spans, quotations, and link targets
+# Jinja comments, code spans, quotations, and link targets
 SOURCE_EXEMPT_RE = re.compile(
     r"""
     \{\{.*?\}\} | \{%.*?%\}       # template expressions and statements
+    | <#--.*?--#>                 # single-line Jinja comments
     | (`+).+?\1                   # code spans
     | "[^"]*" | \u201c[^\u201d]*\u201d  # quotations
     | \]\([^)]*\)                 # link targets
@@ -323,9 +324,10 @@ def check_references(parser: PageParser) -> list[Finding]:
         for eq, line in parser.eq_refs
         if eq not in parser.eq_rows
     ]
-    uses = " ".join(parser.sym_uses).replace("²", "")
+    raw_uses = " ".join(parser.sym_uses)
+    stripped_uses = raw_uses.replace("²", "")
     for keys, line in parser.sym_rows:
-        if not any(_token_in(key, uses) for key in keys):
+        if not any(_token_in(key, raw_uses) or _token_in(key, stripped_uses) for key in keys):
             findings.append(Finding(line, "warning", f"symbol row '{keys[0]}' is not used"))
     return findings
 
@@ -412,13 +414,27 @@ def check_source(markdown: str) -> list[Finding]:
     """
     findings: list[Finding] = []
     in_fence = False
+    in_comment = False
     for number, line in enumerate(markdown.splitlines(), start=1):
         if FENCE_RE.match(line):
             in_fence = not in_fence
             continue
-        if in_fence or line.lstrip().startswith(">"):
+        if in_fence:
             continue
-        prose = SOURCE_EXEMPT_RE.sub(" ", line)
+
+        # Strip single-line and multiline Jinja comments before inspecting prose
+        cleaned = re.sub(r"<#--.*?--#>", " ", line)
+        if in_comment:
+            if "--#>" not in cleaned:
+                continue
+            cleaned = cleaned.split("--#>", 1)[1]
+            in_comment = False
+        if "<#--" in cleaned:
+            cleaned = cleaned.split("<#--", 1)[0]
+            in_comment = True
+        if cleaned.lstrip().startswith(">"):
+            continue
+        prose = SOURCE_EXEMPT_RE.sub(" ", cleaned)
         for literal in DECIMAL_RE.finditer(prose):
             message = f"decimal literal '{literal.group()}'; template it from the results"
             findings.append(Finding(number, "warning", message))

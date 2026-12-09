@@ -93,6 +93,16 @@ def test_source_check_skips_fenced_blocks() -> None:
     assert checker.check_source("```\nx = 0.26\n```") == []
 
 
+def test_source_check_skips_jinja_comments() -> None:
+    source = "<#-- threshold 0.50 --#>\n<#--\nmultiline 0.75\n--#>\nPlain text 0.26."
+
+    findings = checker.check_source(source)
+
+    assert [(f.line, f.message) for f in findings] == [
+        (5, "decimal literal '0.26'; template it from the results")
+    ]
+
+
 @pytest.mark.parametrize(
     "text", ["a claim — an aside", "range 5–10", "first -- second"], ids=["em", "en", "double"]
 )
@@ -178,6 +188,28 @@ def test_counts_squared_symbol_as_use() -> None:
     )
 
     assert _messages(html) == []
+
+
+def test_matches_explicit_squared_symbol_keys() -> None:
+    html = _page(
+        "<p><code>R²</code>, <code>ΔR²</code>, and <code>R<sub>0</sub>²</code></p>"
+        '<table class="symtable">'
+        '<tr data-sym="R²"><td><code>R²</code></td><td>fit</td></tr>'
+        '<tr data-sym="ΔR²"><td><code>ΔR²</code></td><td>gain</td></tr>'
+        '<tr data-sym="R_0²"><td><code>R<sub>0</sub>²</code></td><td>baseline</td></tr>'
+        "</table>"
+    )
+
+    assert _messages(html) == []
+
+
+def test_flags_explicit_squared_key_when_only_bare_symbol_appears() -> None:
+    html = _page(
+        '<p><code>R</code></p><table class="symtable">'
+        '<tr data-sym="R²"><td><code>R²</code></td><td>fit</td></tr></table>'
+    )
+
+    assert _messages(html) == ["symbol row 'R²' is not used"]
 
 
 def test_flags_canvas_without_label() -> None:

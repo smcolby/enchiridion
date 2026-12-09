@@ -62,7 +62,7 @@ DIRECTIVE_OPEN = re.compile(
 )
 SPAN = re.compile(r"\[([^\]\n]+)\]\{((?:\.[\w-]+\s*)+)\}")
 CODE = re.compile(r'<code(?: eq="([\w-]+)")?>(.*?)</code>', re.DOTALL)
-SUBSCRIPT = re.compile(r"(?<![\ẁ-ͯ])([^\W\d_][̀-ͯ]*)_([^\W_]+)(?!\w)")
+SUBSCRIPT = re.compile(r"(?<![\ẁ-ͯ])([^\W\d_][̀-ͯ]*)_([A-Za-z0-9]+)(?![A-Za-z0-9_])")
 STEP_HEADING = re.compile(r'<h2 id="([^"]+)">(\d\d[a-z]?) ')
 RAW_HTML = re.compile(r"<!--|</?[A-Za-z][\w-]*(?:\s[^<>]*)?/?>")
 CODE_SPAN = re.compile(r"(`+).+?\1")

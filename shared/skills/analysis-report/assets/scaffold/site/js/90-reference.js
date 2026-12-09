@@ -14,7 +14,7 @@
 
   // Collect definitions and their reference rows from the symbol table
   const DEFS = {};
-  const symKey = el => el.innerHTML.replace(/<sub>(.*?)<\/sub>/g, '_$1').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/²/g, '').trim();
+  const rawSymKey = el => el.innerHTML.replace(/<sub>(.*?)<\/sub>/g, '_$1').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
   for (const tr of document.querySelectorAll('.symtable tr[data-sym]')) {
     const [sym, meaning, src, dflt] = tr.children, d = dflt ? dflt.textContent.trim() : '', keys = tr.dataset.sym.split(',');
     tr.id = rowId(keys[0]);
@@ -41,7 +41,10 @@
   const esc = t => t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
   const keys = Object.keys(DEFS).sort((a, b) => b.length - a.length).map(esc);
   const TOKENS = keys.length ? new RegExp('(?<![A-Za-z_])(?:' + keys.join('|') + ')(?![A-Za-z0-9_])', 'g') : null;
-  const lookup = k => DEFS[k] || DEFS[k.split('_')[0]];
+  const lookup = k => {
+    const stripped = k.replace(/²/g, '');
+    return DEFS[k] || DEFS[stripped] || DEFS[k.split('_')[0]] || DEFS[stripped.split('_')[0]];
+  };
 
   // List the definitions for a name, a symbol, or a formula, with a formula's equation first
   function defsFor(el) {
@@ -49,12 +52,20 @@
       const d = lookup(el.dataset.key);
       return d ? [d] : [];
     }
-    const s = el.classList.contains('tag') ? el.textContent.trim() : symKey(el);
-    if (!el.dataset.eq && DEFS[s]) return [DEFS[s]];
-    if (el.classList.contains('tag')) return [];
+    if (el.classList.contains('tag')) {
+      const s = el.textContent.trim();
+      return DEFS[s] ? [DEFS[s]] : [];
+    }
+    const raw = rawSymKey(el), stripped = raw.replace(/²/g, '');
+    if (!el.dataset.eq) {
+      if (DEFS[raw]) return [DEFS[raw]];
+      if (DEFS[stripped]) return [DEFS[stripped]];
+    }
     const eq = el.dataset.eq && EQS[el.dataset.eq] ? [EQS[el.dataset.eq]] : [];
-    const found = TOKENS ? (s.match(TOKENS) || []).map(lookup).filter(Boolean) : [];
-    return [...eq, ...new Set(found)];
+    const rawFound = TOKENS ? (raw.match(TOKENS) || []).map(lookup).filter(Boolean) : [];
+    const rest = TOKENS ? raw.replace(TOKENS, ' ').replace(/²/g, '') : '';
+    const strippedFound = TOKENS && stripped !== raw ? (rest.match(TOKENS) || []).map(lookup).filter(Boolean) : [];
+    return [...eq, ...new Set([...rawFound, ...strippedFound])];
   }
   function defTarget(node) {
     const el = node && node.closest && node.closest('code, .tag, .eqtable .sym');

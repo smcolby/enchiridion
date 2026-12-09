@@ -60,9 +60,15 @@ def entity_css(page_entities: Mapping[str, Entity]) -> str:
 
 
 def symbol_html(key: str) -> str:
-    """Return a symbol's display HTML, with the part after an underscore as a subscript."""
-    base, _, sub = key.partition("_")
-    return html.escape(base) + (f"<sub>{html.escape(sub)}</sub>" if sub else "")
+    """Return a symbol's display HTML, placing trailing superscripts outside ``<sub>``."""
+    base, sep, rest = key.partition("_")
+    if not sep:
+        return html.escape(key)
+    match = re.match(r"([A-Za-z0-9]+)(.*)", rest)
+    if match is None:
+        return html.escape(base) + f"<sub>{html.escape(rest)}</sub>"
+    sub, tail = match.groups()
+    return f"{html.escape(base)}<sub>{html.escape(sub)}</sub>{html.escape(tail)}"
 
 
 def math_html(text: str) -> str:
