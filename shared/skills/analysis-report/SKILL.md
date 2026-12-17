@@ -1,20 +1,19 @@
 ---
 name: analysis-report
 description: >
-  Write an evidence-driven analysis report as one self-contained HTML page in
-  the house series style (Dracula palette, numbered sections, figures with
-  reading guides, verdicts, hover definitions), built from a page repository
-  of Markdown prose, analysis results, and chart code. Use for a new entry in
-  the report series or any analysis write-up as a web page.
+  Write an evidence-driven analysis report as one self-contained HTML page
+  (themeable dark and light palette, numbered sections, figures with reading
+  guides, optional verdicts, hover definitions), built from a page repository
+  of Markdown prose, analysis results, and chart code. Use for any standalone
+  analysis write-up, technical walkthrough, or benchmark report as a web page.
 ---
 
 # Analysis report page
 
 This skill produces one standalone HTML page that reports an analysis: the
-context, the setup, the evidence, and what follows. The page matches three
-earlier reports in look ("Uncertain assays", "Uncertain uncertainties", and
-"Uncertain uncertainties, continued"). The visual system, the data-bound
-build, the prose conventions, and the opening and closing sections are fixed.
+context, the setup, the evidence, and what follows. The layout structure, the
+data-bound build, the prose conventions, and the opening and closing sections
+are standardized, while the color palette is chosen with the user at setup.
 The middle sections follow the analysis in one of two narrative modes (or a
 mix of them when a walkthrough includes a causal investigation):
 
@@ -26,7 +25,7 @@ mix of them when a walkthrough includes a causal investigation):
 - **Expositional mode** fits pipeline walkthroughs, methodology reviews,
   benchmark tours, and deck-to-post write-ups. It uses plain narrative prose
   with no verdict scaffolding, permits figures inside setup or architecture
-  sections (such as a corpus funnel in section 01), allows prose-only
+  sections (such as an overview funnel in section 2), allows prose-only
   subsections (such as methodological departures or governance) without
   forcing a synthetic figure or stat row, and allows multi-paragraph
   explanations when walking through a multi-part design.
@@ -54,10 +53,12 @@ Claude's Artifact tool) can publish the same file.
 
 ## Procedure
 
-1. Confirm the inputs before writing: the question the page answers, the
-   upstream repository and commit when the expensive work lives elsewhere,
-   and any earlier work the background links to. Ask for whichever is
-   missing. Do not invent numbers.
+1. Confirm the inputs before writing: the question the page answers, the color
+   palette (prompt the user for a preferred palette and dark-first or
+   light-first default; Dracula dark / Alucard light is the scaffold starter
+   when the user has no preference), the upstream repository and commit when
+   the expensive work lives elsewhere, and any prior work the background links
+   to. Ask for whichever is missing. Do not invent numbers.
 2. Read `references/structure.md`, choose the narrative mode (diagnostic,
    expositional, or mixed), and outline the page: the opening and closing
    sections, then the middle sections in the order a reader needs them. In
@@ -69,17 +70,19 @@ Claude's Artifact tool) can publish the same file.
    denominators before coding charts.
 3. Choose the hosting mode and scaffold the page (see `references/repository.md`):
    - **Standalone repository:** copy `assets/scaffold/` to a new directory,
-     update the project in `pyproject.toml`, the title in `README.md`, and
-     `SLUG` in the build script with its Markdown file, then run `git init`,
-     `uv lock`, and `uv sync`.
+     update the project in `pyproject.toml`, the title in `README.md`, `SLUG`
+     in the build script with its Markdown file, and the theme tokens in
+     `site/style.css` for the chosen palette, then run `git init`, `uv lock`,
+     and `uv sync`.
    - **Embedded subfolder** (such as `blog/` inside an analysis repository):
      inspect parent `tests/`, lint configs, and pre-commit hooks first, then
      copy `assets/scaffold/` into the subfolder without running a nested
-     `git init`. Update `pyproject.toml`, `README.md`, `AGENTS.md`, and
-     `SLUG`, and run `uv lock` and `uv sync` inside the subfolder. If the
-     parent `.gitignore` has an unanchored `results/` rule, add and commit a
-     negation rule (`!<folder>/results/`) on the parent repository before
-     running `00_import.py --source ..` so provenance captures a clean commit.
+     `git init`. Update `pyproject.toml`, `README.md`, `AGENTS.md`, `SLUG`,
+     and the theme tokens in `site/style.css` for the chosen palette, and run
+     `uv lock` and `uv sync` inside the subfolder. If the parent `.gitignore`
+     has an unanchored `results/` rule, add and commit a negation rule
+     (`!<folder>/results/`) on the parent repository before running
+     `00_import.py --source ..` so provenance captures a clean commit.
 4. Write the steps. Adapt `run/00_import.py` to the upstream table, or delete
    it when there is no upstream. Replace `run/01_example.py` with the analysis
    steps, each writing one results file, and list them in the build script's

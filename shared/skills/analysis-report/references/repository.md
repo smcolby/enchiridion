@@ -96,7 +96,7 @@ results in scope, and every analysis-derived number is written as a plain
 Jinja expression (not wrapped in backticks):
 
 ```markdown
-The rank correlation is {{ cal.rho | f2 }} across {{ cal.n | thousands }} compounds.
+The rank correlation is {{ cal.rho | f2 }} across {{ cal.n | thousands }} samples.
 ```
 
 - **Context aliases.** The build script's `RESULTS` table maps each results
@@ -115,7 +115,7 @@ The rank correlation is {{ cal.rho | f2 }} across {{ cal.n | thousands }} compou
   format them identically, with the same filter and precision, so rounding
   does not imply a change.
 - **Comments.** Jinja comments are `<#-- ... --#>`, so heading anchors such as
-  `{#s03}` pass through.
+  `{#s3}` pass through.
 
 Templated results replace a typed fact sheet: the results JSON is the fact
 sheet.
@@ -211,6 +211,7 @@ Rerunning every step reproduces `dist/` byte for byte;
 | A definition, entity, or equation | `content/reference.yaml` | Rebuild |
 | A number or a figure's data | The analysis step that computes it | Rerun the step, then rebuild |
 | A figure's drawing | `site/js/` or `site/figures/` | Rebuild |
+| Color palette or theme | `site/style.css` (`:root` and theme tokens) | Rebuild |
 | The upstream table | Step 00, under the upstream's interpreter | Rerun the later steps, then rebuild |
 
 ## Migrating a hand-written page

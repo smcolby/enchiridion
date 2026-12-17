@@ -133,20 +133,20 @@ def test_figure_id_defaults_to_the_partial_name():
 
 
 def test_stats_render_one_box_per_item():
-    html = _renderer().render("::: stats\n- Median `σ`: 0.42\n- Compounds: 1,200\n:::")
+    html = _renderer().render("::: stats\n- Median `σ`: 0.42\n- Observations: 1,200\n:::")
 
     assert html == (
         '<div class="stats-row">\n'
         '  <div class="stat-box"><div class="stat-label">Median <code>σ</code></div>'
         '<div class="stat-value">0.42</div></div>\n'
-        '  <div class="stat-box"><div class="stat-label">Compounds</div>'
+        '  <div class="stat-box"><div class="stat-label">Observations</div>'
         '<div class="stat-value">1,200</div></div>\n</div>'
     )
 
 
 def test_stat_without_value_is_an_error():
     with pytest.raises(render.RenderError, match="Label: value"):
-        _renderer().render("::: stats\n- Compounds\n:::")
+        _renderer().render("::: stats\n- Observations\n:::")
 
 
 def test_entity_table_fills_chip_and_description():

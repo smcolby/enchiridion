@@ -10,7 +10,7 @@ from render import RenderError
 
 def _reference(**overrides):
     base = {
-        "sources": {"Measured": "values come from the assays."},
+        "sources": {"Measured": "values come from direct observations."},
         "equations": [
             {"group": "Metric"},
             {"id": "eq-m", "label": "Mean", "lhs": "{m}", "op": "=", "rhs": "frac{Σ_{i} {x_i}}{n}"},
@@ -62,7 +62,10 @@ def test_symbol_rows_carry_keys_badge_and_legend():
     html = reference.symbols_table(_reference())
 
     assert '<tr data-sym="x,x_i"><td><code>x<sub>i</sub></code></td>' in html
-    assert '<span class="src src-measured">Measured</span> values come from the assays.' in html
+    assert (
+        '<span class="src src-measured">Measured</span> values come from direct observations.'
+        in html
+    )
 
 
 def test_unknown_source_badge_is_an_error():
@@ -73,7 +76,7 @@ def test_unknown_source_badge_is_an_error():
 
 
 def test_unused_legend_entry_is_an_error():
-    sources = {"Measured": "from assays.", "Notation": "conventions."}
+    sources = {"Measured": "from observations.", "Notation": "conventions."}
 
     with pytest.raises(RenderError, match="unused badges: Notation"):
         reference.symbols_table(_reference(sources=sources))

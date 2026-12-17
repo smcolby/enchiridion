@@ -1,4 +1,4 @@
-"""Check an analysis-report page against the series conventions.
+"""Check an analysis-report page against the report conventions.
 
 The checker reads one HTML page and reports problems a reader or reviewer
 would otherwise catch by hand: dashes and banned words in prose, links and
@@ -539,7 +539,7 @@ def check_source(markdown: str) -> list[Finding]:
 def main(argv: list[str] | None = None) -> int:
     """Check one page and return the process exit status."""
     ap = argparse.ArgumentParser(
-        description="Check an analysis-report page against the series conventions."
+        description="Check an analysis-report page against the report conventions."
     )
     ap.add_argument("page", type=Path, help="the HTML page to check")
     ap.add_argument("--strict", action="store_true", help="exit 1 on warnings too")

@@ -1,7 +1,7 @@
 """Render a report page's Markdown prose into page HTML.
 
 The prose is Markdown with the additions below, so it reads as plain text and
-maps onto the components of the house style. Raw HTML in the prose is an error;
+maps onto the report page components. Raw HTML in the prose is an error;
 every component has a source form here.
 
 Block directives open with ``::: kind [arguments] ["Label"]`` and close with a
@@ -76,7 +76,7 @@ class RenderError(ValueError):
 
 @dataclass(frozen=True)
 class Entity:
-    """One compared entity: an assay, endpoint, model, or dataset.
+    """One compared entity: a model, method, cohort, condition, or dataset.
 
     Attributes
     ----------

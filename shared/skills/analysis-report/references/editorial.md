@@ -8,7 +8,7 @@ the minimum.
 ## Narrative
 
 - Write for a linear reader. Do not refer forward to later analysis ("section
-  04 checks", "below", "the next subsection"). Links back to earlier sections
+  4 checks", "below", "the next subsection"). Links back to earlier sections
   are fine, and the setup roadmap may link forward to whole sections.
 - Introduce each quantity where it is first used, with its symbol and hover
   code.
@@ -31,7 +31,7 @@ the minimum.
   inside the range, C is below it") and give a number only when a sentence
   needs it, one or two per paragraph at most.
 - Do not write back-to-back lists of numbers.
-- Report counts plainly ("4 of 9 endpoints"); when a case is borderline, say so
+- Report counts plainly ("4 of 9 groups"); when a case is borderline, say so
   ("four, plus one borderline").
 - Use identical symbol spelling across prose, figure titles, legends, and
   tooltips, formatting subscripts and superscripts with HTML `<sub>`/`<sup>`

@@ -119,7 +119,7 @@ exact pin and run `uv lock`.
 - **Claude's Artifact tool.** Load the artifact design guidance the tool asks
   for and follow its page contract. The stylesheet meets the contract's theme
   and gutter requirements. When the host supplies the document wrapper,
-  publish from `<title>` down, as the earlier entries in the series do.
+  publish from `<title>` down.
 - **Other publishing tools.** Follow the tool's page contract and publish the
   file unchanged where the contract allows.
 

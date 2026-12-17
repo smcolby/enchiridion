@@ -31,7 +31,7 @@ What prompted this analysis, with links to earlier work. End on the question the
 
 ## 2 Setup {#s2}
 
-Data, model, and split, in enough detail to read the figures. Introduce each symbol where it is first used, such as the metric `m = f(x_i)`{eq=eq-metric} over compounds `i`.
+Data, model, and split, in enough detail to read the figures. Introduce each symbol where it is first used, such as the metric `m = f(x_i)`{eq=eq-metric} over observations `i`.
 
 ::: entities
 | Entity | `n` |
@@ -52,7 +52,7 @@ An optional precondition check: whether the data supports the tests that follow,
 
 ::: stats
 - Entities: {{ ex.entities | length }}
-- Compounds: {{ ex.n_total | thousands }}
+- Observations: {{ ex.n_total | thousands }}
 :::
 
 ---
@@ -103,7 +103,7 @@ The text, analysis, and chart code for this page are in the `report-title` repos
 | Script | What it does |
 |---|---|
 | `run/00_import.py` | Exports the per-entity table from an `upstream` checkout to `data/entities.csv`, with the source commit beside it. It runs under the upstream's interpreter, and its output is committed, so the later steps need no checkout |
-| `run/01_example.py` | Computes the metric of each of the {{ ex.entities | length }} entities over {{ ex.n_total }} compounds ([sections 2](#s2), [4](#s4), and [5](#s5)) |
+| `run/01_example.py` | Computes the metric of each of the {{ ex.entities | length }} entities over {{ ex.n_total }} observations ([sections 2](#s2), [4](#s4), and [5](#s5)) |
 | `run/02_build.py` | Builds this page from the text, the results in `results/`, and the chart code, and fills every number in the text from the results |
 :::
 

@@ -8,8 +8,8 @@ Markdown source for each element.
 
 ## Header
 
-- `<h1>`: the page title, two to four words. Entries in one series can share a
-  title stem ("Uncertain assays", "Uncertain uncertainties").
+- `<h1>`: the page title, concise and specific (typically two to five words).
+  Related reports can share a common title stem when published as a series.
 - `<p class="subtitle">`: one or two sentences that state the system studied,
   the quantity examined, and the question the page answers (or, in
   expositional mode, what the walkthrough establishes).
@@ -20,8 +20,8 @@ Each section is an `<h2>` with an id and a step number:
 `<h2 id="s3"><span class="step-num">3</span> Title</h2>`. Sections are
 separated by `<hr>`. New pages default to 1-indexed numbering (`1` through `N`
 with ids `s1`, `s2`, and so on); zero-padded 0-indexed numbering (`00` through
-`0N` with ids `s00`, `s01`) remains supported for continuity with earlier
-entries in a series. The closing sections use the ids `reproducibility`,
+`0N` with ids `s00`, `s01`) remains supported for continuity with existing
+zero-indexed pages. The closing sections use the ids `reproducibility`,
 `reference`, and `appendix`. Section titles are written by the author; the
 titles below describe each section's job.
 
@@ -64,7 +64,7 @@ a diagnostic section when a walkthrough includes a causal investigation):
 - **Expositional mode** (pipeline walkthroughs, methodology reviews, benchmark
   tours, and deck-to-post write-ups): uses plain narrative prose with no
   verdict scaffolding, permits figures inside setup or architecture sections
-  (such as a corpus funnel in section 2), allows prose-only subsections (such
+  (such as an overview funnel in section 2), allows prose-only subsections (such
   as methodological departures or governance) without forcing a synthetic
   figure or stat row, and permits multi-paragraph explanation when walking
   through a multi-part design.
@@ -87,13 +87,13 @@ project), apply three scoping rules before writing:
 
 ## Setup section
 
-- The entity table (`.entity-table`) lists each entity the page compares (an
-  assay, endpoint, model, or dataset) with a chip, a one-line description, and
-  its counts. Each row has `data-sym` so the entity's chip shows its
-  description on hover. Omit the entity table when an expositional page walks
-  through a single pipeline without comparing distinct entities.
+- The entity table (`.entity-table`) lists each entity the page compares (a
+  model, method, cohort, condition, or dataset) with a chip, a one-line
+  description, and its counts. Each row has `data-sym` so the entity's chip
+  shows its description on hover. Omit the entity table when an expositional
+  page walks through a single pipeline without comparing distinct entities.
 - In expositional mode, the Setup section may include an overview or
-  corpus-funnel figure alongside the setup prose.
+  filtering-funnel figure alongside the setup prose.
 - The roadmap is one sentence that links each later section by number and
   says nothing about what the sections find.
 - When the page includes an `Equations and symbols` section, the hover
@@ -115,7 +115,7 @@ sections before it. Common kinds:
 - Tested explanations (diagnostic mode): one subsection per candidate cause of
   an earlier result.
 - Design or methodology walkthroughs (expositional mode): pipeline stages,
-  corpus filtering, methodological departures, or governance subsections, with
+  data filtering, methodological departures, or governance subsections, with
   figures where they aid reading and plain prose where no figure is needed.
 
 A section with several parts uses `<h3>` subsections and opens with one or

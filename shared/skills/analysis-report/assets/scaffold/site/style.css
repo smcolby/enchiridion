@@ -1,4 +1,4 @@
-/* Theme tokens: Dracula by default, Alucard (Dracula light) when the reader or host asks for light */
+/* Theme tokens: replace values to match the chosen palette (starter: Dracula dark / Alucard light) */
 :root {
   --bg: #282a36; --bg-deep: #21222c; --bg-card: #313345; --bg-current: #44475a;
   --fg: #f8f8f2; --comment: #6272a4; --muted: #9aa5ce;
