@@ -1,6 +1,7 @@
 # Entities, equations, and symbols for the reference section and the page's hover definitions
 # Equation sides: {x_i} is a linked symbol, _{...} and ^{...} are sub- and superscripts, frac{A}{B} a fraction
-# Text fields are inline Markdown and can quote results with Jinja, as the prose does
+# Text fields (label, description, meaning, default, sources) render through Jinja after YAML parsing,
+# leaving equation lhs and rhs strings untouched so nested braces like frac{{a}}{{b}} do not collide
 # Write every value single-quoted on one line, and write a literal quote as two ('it''s')
 
 entities:
@@ -14,7 +15,7 @@ entities:
     description: 'One-line description of Beta'
 
 sources:
-  'Measured': 'values come from the assays.'
+  'Measured': 'values come from direct observations.'
   'Computed': 'values are calculated from other quantities.'
   'Notation': 'entries are defined constants, indices, and functions.'
 
@@ -27,18 +28,18 @@ equations:
     rhs: 'f({x_i})'
 
 symbols:
-  - group: 'Per-compound quantities'
+  - group: 'Per-observation quantities'
   - symbol: 'x_i'
     keys: ['x', 'x_i']
-    meaning: 'Measured value of compound `i`'
+    meaning: 'Measured value of observation `i`'
     source: 'Measured'
   - symbol: 'i'
     keys: ['i']
-    meaning: 'Index over compounds'
+    meaning: 'Index over observations'
     source: 'Notation'
   - symbol: 'n'
     keys: ['n']
-    meaning: 'Number of compounds for an entity'
+    meaning: 'Number of observations for an entity'
     source: 'Measured'
     default: '{{ ex.entities.values() | map(attribute="n") | min }} to {{ ex.entities.values() | map(attribute="n") | max }}'
   - group: 'Metric'

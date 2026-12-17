@@ -1,9 +1,9 @@
 """Simulate a toy per-entity metric so the scaffold page builds; replace this step.
 
-Writes results/example.json: for each entity, the compound count n, the metric
+Writes results/example.json: for each entity, the observation count n, the metric
 m (the mean of n simulated values), the spread of those values, and the
 z-score of m against a reference value with whether it falls inside the
-reference range. Sections 01 to 04 of the starter page read it. The draw is
+reference range. Sections 2 to 5 of the starter page read it. The draw is
 seeded, so a rerun reproduces the file.
 """
 
@@ -24,7 +24,7 @@ REFERENCE_VALUE = 0.4
 REFERENCE_RANGE = (-1.96, 1.96)
 SPREAD = 0.2
 
-# Compound count and true metric of each toy entity
+# Observation count and true metric of each toy entity
 ENTITIES = {"alpha": (100, 0.42), "beta": (80, 0.33)}
 
 

@@ -8,70 +8,126 @@ Markdown source for each element.
 
 ## Header
 
-- `<h1>`: the page title, two to four words. Entries in one series can share a
-  title stem ("Uncertain assays", "Uncertain uncertainties").
+- `<h1>`: the page title, concise and specific (typically two to five words).
+  Related reports can share a common title stem when published as a series.
 - `<p class="subtitle">`: one or two sentences that state the system studied,
-  the quantity examined, and the question the page answers.
+  the quantity examined, and the question the page answers (or, in
+  expositional mode, what the walkthrough establishes).
 
 ## Sections
 
 Each section is an `<h2>` with an id and a step number:
-`<h2 id="s03"><span class="step-num">03</span> Title</h2>`. Sections are
-separated by `<hr>`. Main sections use ids `s00`, `s01`, and so on; the closing
-sections use the ids `reproducibility`, `reference`, and `appendix`. Section
-titles are written by the author; the titles below describe each section's
-job.
+`<h2 id="s3"><span class="step-num">3</span> Title</h2>`. Sections are
+separated by `<hr>`. New pages default to 1-indexed numbering (`1` through `N`
+with ids `s1`, `s2`, and so on); zero-padded 0-indexed numbering (`00` through
+`0N` with ids `s00`, `s01`) remains supported for continuity with existing
+zero-indexed pages. The closing sections use the ids `reproducibility`,
+`reference`, and `appendix`. Section titles are written by the author; the
+titles below describe each section's job.
 
 | Step | Job | Required |
 |---|---|---|
-| 00 | Background: what prompted the analysis, links to earlier work when there is any, and the question | Yes |
-| 01 | Setup: data, model, split, the entity table, a one-sentence roadmap, and the hover sentence | Yes |
-| 02 onward | Analysis sections: one question each, chosen and ordered by the analysis | At least one |
+| 1 | Background: what prompted the analysis, links to earlier work when there is any, and the question or scope | Yes |
+| 2 | Setup: data, model, or pipeline overview, the entity table (when comparing distinct entities), a one-sentence roadmap, and the hover sentence (when a reference section is present) | Yes |
+| 3 onward | Analysis sections: one question or topic each, chosen and ordered by the analysis | At least one |
 | Next | Implications: bold-lead paragraphs, one recommendation or consequence each | Yes |
-| Next | Reproducibility: the page's repository, the upstream commit, the environment, and a table of scripts | Yes |
+| Next | Reproducibility: the page's repository or subfolder, the upstream commit, the environment, and a table of scripts | Yes |
 | Next | Equations and symbols: the equation table, the symbol table, and the source legend | When the page uses symbols |
 | A | Appendix: supporting tables too long for the main text | Optional |
 
 Steps run without gaps. When a section is added or removed, renumber the
 steps and update every section link and the hover sentence to match. Section
-ids match the step numbers (`s02` for step 02). Subsections are `<h3>`, with
-an id when anything links to them.
+ids match the step numbers (`s3` for step 3, or `s03` when zero-padded).
+Subsections are `<h3>`, with an id when anything links to them.
+
+Background sections stay focused on the scientific problem and goal. For
+standalone expositional posts aimed at broader readers, establish real-world
+stakes, what standard approaches miss, and the scope of the walkthrough before
+introducing data or architecture tables. Leave methodological departures or
+design comparisons for dedicated later sections when the narrative calls for
+them.
+
+## Invariants versus narrative modes
+
+Across diagnostic, expositional, and mixed pages, five structural elements stay
+invariant: a single reading column, sequential numbered sections, data-bound
+Jinja numbers, the `Reproducibility` section, and `Equations and symbols` when
+the page uses symbols.
+
+The middle sections follow one of two modes (or mix expositional sections with
+a diagnostic section when a walkthrough includes a causal investigation):
+
+- **Diagnostic mode** (anomaly hunts and causal investigations): uses
+  three-part units (setup, figure, result or verdict), verdict spans
+  (`Rejected`, `Partial`, `Accepted`) on tested explanations, separate sections
+  for size questions versus verdict questions, and a one-paragraph result cap.
+- **Expositional mode** (pipeline walkthroughs, methodology reviews, benchmark
+  tours, and deck-to-post write-ups): uses plain narrative prose with no
+  verdict scaffolding, permits figures inside setup or architecture sections
+  (such as an overview funnel in section 2), allows prose-only subsections (such
+  as methodological departures or governance) without forcing a synthetic
+  figure or stat row, and permits multi-paragraph explanation when walking
+  through a multi-part design.
+
+When outlining an expositional post (especially from a slide deck or multi-part
+project), apply three scoping rules before writing:
+
+- **Throughline filter:** separate the core throughline (the single problem
+  the post solves), motivational framing (two to three paragraphs in
+  Background, prose only), and internal-reporting trivia (excluded unless
+  load-bearing for an engineering claim, then compressed to one or two
+  sentences).
+- **Causal tooling placement:** weave software and tooling into the pipeline
+  stage where each tool executes rather than adding a standalone tooling
+  section that interrupts causal order.
+- **Figure-leverage check:** prefer continuous tradeoffs, distributions, or
+  spatial grids over bar charts of a few scalar products (which belong in
+  prose or a compact Markdown table), and verify upfront that every planned
+  figure split has exact denominators in the source data.
 
 ## Setup section
 
-- The entity table (`.entity-table`) lists each entity the page compares (an
-  assay, endpoint, model, or dataset) with a chip, a one-line description, and
-  its counts. Each row has `data-sym` so the entity's chip shows its
-  description on hover.
+- The entity table (`.entity-table`) lists each entity the page compares (a
+  model, method, cohort, condition, or dataset) with a chip, a one-line
+  description, and its counts. Each row has `data-sym` so the entity's chip
+  shows its description on hover. Omit the entity table when an expositional
+  page walks through a single pipeline without comparing distinct entities.
+- In expositional mode, the Setup section may include an overview or
+  filtering-funnel figure alongside the setup prose.
 - The roadmap is one sentence that links each later section by number and
   says nothing about what the sections find.
-- The hover sentence follows the roadmap: "Every equation and symbol on this
-  page shows its definition on hover and has an entry in the equations and
-  symbols reference (section NN). Clicking a symbol jumps to its entry." Use
-  the reference section's number, linked to `#reference`.
+- When the page includes an `Equations and symbols` section, the hover
+  sentence follows the roadmap: "Every equation and symbol on this page shows
+  its definition on hover and has an entry in the equations and symbols
+  reference (section NN). Clicking a symbol jumps to its entry." Use the
+  reference section's number, linked to `#reference`.
 
 ## Analysis sections
 
-The sections between the setup and the implications answer the questions the
-analysis asks, one question per section, and each depends only on the
+The sections between the setup and the implications cover the questions or
+stages the analysis presents, one per section, and each depends only on the
 sections before it. Common kinds:
 
 - A precondition check: whether the data supports a later test. It comes
   before that test.
 - A result: a measurement, comparison, decomposition, sensitivity check, or
   sweep.
-- Tested explanations: one subsection per candidate cause of an earlier
-  result.
+- Tested explanations (diagnostic mode): one subsection per candidate cause of
+  an earlier result.
+- Design or methodology walkthroughs (expositional mode): pipeline stages,
+  data filtering, methodological departures, or governance subsections, with
+  figures where they aid reading and plain prose where no figure is needed.
 
 A section with several parts uses `<h3>` subsections and opens with one or
-two sentences that state what the subsections ask. Put subsections that end
-in verdicts and subsections that report a size in separate sections, so no
-subsection reads as missing its verdict.
+two sentences that state what the subsections cover. In diagnostic mode, put
+subsections that end in verdicts and subsections that report a size in
+separate sections, so no subsection reads as missing its verdict.
 
 ## Analysis units
 
-The evidence in every analysis section or subsection comes in units of three
-parts, in order:
+In **diagnostic mode** (and diagnostic sections of a mixed page), the evidence
+in every analysis section or subsection comes in units of three parts, in
+order:
 
 1. A setup paragraph: the question, what was computed, and how the figure
    answers it. Construction details of the figure belong here. For a tested
@@ -84,8 +140,14 @@ parts, in order:
    (`<span class="verdict rejected">Rejected.</span>`, `partial`, or
    `accepted`).
 
-A second result paragraph is allowed only when the author approves it for that
-unit.
+In diagnostic mode, a second result paragraph is allowed only when the author
+approves it for that unit.
+
+In **expositional mode**, units follow the explanation rather than a fixed
+three-part slot: introduce figures where the reader needs them, follow a
+figure with as many paragraphs as a multi-part design requires, omit verdict
+spans, and write prose-only subsections directly without adding a synthetic
+figure or stat row.
 
 ## Implications
 

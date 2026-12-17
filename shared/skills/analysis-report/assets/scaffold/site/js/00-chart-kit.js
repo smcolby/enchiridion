@@ -34,11 +34,29 @@ function fixed(v, d, shift = 0) {
 // Format a fraction as a percentage, as the build's pct filter does
 const pct = (v, d = 0) => fixed(v, d, 2) + '%';
 
-// Convert a hex color to rgba with the given alpha
-function alpha(hex, a) {
+// Parse a 3- or 6-digit hex color into [r, g, b] bytes
+function hexRgb(hex) {
   const h = hex.replace('#', ''), v = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
   const n = parseInt(v, 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+// Convert a hex color to rgba with the given alpha
+function alpha(hex, a) {
+  const [r, g, b] = hexRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+// Return the theme text color (C.bgDeep or C.fg) with higher WCAG contrast on a hex fill
+function contrastText(hex) {
+  const lum = c => {
+    const [r, g, b] = hexRgb(c).map(v => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const fill = lum(hex);
+  const a = C.bgDeep || '#1f1f1f', b = C.fg || '#f8f8f2';
+  return ratio(fill, lum(a)) >= ratio(fill, lum(b)) ? a : b;
 }
 
 // Draw text with _x subscripts, such as "σ_i"
@@ -75,6 +93,29 @@ function ticks(lo, hi, n) {
   let i = steps.findIndex(s => s >= raw);
   while (i > 0 && covering(steps[i]).length < 3) i--;
   return covering(steps[i]);
+}
+
+// Compute rounded [lo, hi] axis bounds covering finite values with padding
+function niceRange(values, padFrac = 0.08, step = null) {
+  const finite = values.filter(Number.isFinite);
+  if (!finite.length) return [0, 1];
+  let lo = Math.min(...finite), hi = Math.max(...finite);
+  const span = hi - lo;
+  if (span === 0) {
+    const bump = step && step > 0 ? step : (Math.abs(lo) * padFrac || 1);
+    lo -= bump; hi += bump;
+  } else {
+    lo -= span * padFrac; hi += span * padFrac;
+  }
+  let s = step && step > 0 ? step : null;
+  if (s === null) {
+    const raw = (hi - lo) / 12, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    s = [1, 2, 5, 10].map(m => m * mag).find(v => v >= raw) || mag;
+  }
+  const dec = Math.min(12, Math.max(0, -Math.floor(Math.log10(s)) + 2));
+  const outLo = Math.floor(lo / s + 1e-9) * s;
+  const outHi = Math.ceil(hi / s - 1e-9) * s;
+  return [+outLo.toFixed(dec), +outHi.toFixed(dec)];
 }
 
 // Draw a framed plot area with grid, ticks, and axis titles; return its scales
@@ -114,15 +155,26 @@ function marker(ctx, x, y, r, col, status) {
   ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 1;
 }
 
-// Show a tooltip for the nearest registered point; &emsp; separates the heading from each row
+// Show a tooltip for the nearest point {x, y, html} or containing rectangle {x, y, w, h, html}; &emsp; separates the heading from each row
 function hover(canvas) {
   const tipEl = document.getElementById('tip');
   canvas.addEventListener('pointermove', ev => {
     if (!tipEl) return;
     const r = canvas.getBoundingClientRect(), k = canvas._w / r.width;
     const mx = (ev.clientX - r.left) * k, my = (ev.clientY - r.top) * k;
-    let hit = null, best = 14;
-    (canvas._pts || []).forEach(p => { const d = Math.hypot(p.x - mx, p.y - my); if (d < best) { best = d; hit = p; } });
+    let hit = null, best = 14, rectHit = null, bestArea = Infinity;
+    (canvas._pts || []).forEach(p => {
+      if (p.w != null && p.h != null) {
+        const x0 = p.w < 0 ? p.x + p.w : p.x, x1 = x0 + Math.abs(p.w);
+        const y0 = p.h < 0 ? p.y + p.h : p.y, y1 = y0 + Math.abs(p.h);
+        const area = Math.abs(p.w * p.h);
+        if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1 && area < bestArea) { bestArea = area; rectHit = p; }
+      } else {
+        const d = Math.hypot(p.x - mx, p.y - my);
+        if (d < best) { best = d; hit = p; }
+      }
+    });
+    hit = hit || rectHit;
     if (!hit) { tipEl.style.opacity = 0; return; }
     const [head, ...rows] = hit.html.split(/\s*&emsp;\s*/);
     tipEl.classList.add('def');

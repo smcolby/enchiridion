@@ -1,11 +1,33 @@
 # Page repository
 
-Each report page has a dedicated repository. The page is a build output: nobody
-edits the HTML, and every change goes into a source and through a rebuild.
-`assets/scaffold/` is the starting point; copy it, then replace its example
-content. This file describes the layout, the steps, the source formats, and
+A report page is built from a self-contained source tree, hosted as a
+standalone repository or as an embedded subfolder (such as `blog/`) inside an
+analysis repository. The page is a build output: nobody edits the HTML, and
+every change goes into a source and through a rebuild. `assets/scaffold/` is
+the starting point; copy it, then replace its example content. This file
+describes the hosting modes, the layout, the steps, the source formats, and
 how to edit. The checks a page passes before delivery are in
 `references/workflow.md`.
+
+## Hosting modes
+
+- **Standalone repository:** Copy `assets/scaffold/` to a new directory, run
+  `git init`, `uv lock`, and `uv sync`, track `results/` in git, and ignore
+  `dist/`. The repository contains the page and nothing else, so cleaning up
+  one page cannot break another project.
+- **Embedded subfolder:** Inspect the parent repository's `tests/`, lint
+  configs, and pre-commit hooks before copying scaffold files, so keyword or
+  hygiene rules do not surprise you later. Copy `assets/scaffold/` into a
+  subfolder (for example `blog/`) without running a nested `git init`. Retain
+  a self-contained `pyproject.toml` and `uv.lock` inside the subfolder, run
+  `uv lock`, `uv sync`, and `uv run` from that subfolder, and check whether
+  the parent defines `[tool.uv.workspace]`. Update the scaffold's `AGENTS.md`
+  so it scopes instructions to the subfolder. Check the parent `.gitignore`:
+  an unanchored `results/` rule silently ignores `<folder>/results/*.json`, so
+  add and commit a negation rule (such as `!<folder>/results/`) on the parent
+  repository before running `00_import.py --source ..` so the initial
+  provenance record captures `"source_dirty": false`. Before committing report
+  changes, run any parent repository hygiene checks alongside the page checks.
 
 ## Layout
 
@@ -22,9 +44,9 @@ how to edit. The checks a page passes before delivery are in
 | `site/js/NN-<name>.js` | The chart kit, one script per figure group, and the hover-definition script, loaded in file order |
 | `dist/<page>.html` | The built page, ignored by git |
 
-The page's repository contains the page and nothing else, so cleaning up one page
-cannot break another project. The generated `AGENTS.md` states that `dist/`
-is a build output.
+The page's directory contains the page and nothing else, so cleaning up one
+page cannot break another project. The generated `AGENTS.md` states that
+`dist/` is a build output.
 
 ## Steps
 
@@ -56,13 +78,25 @@ table needs upstream code; its docstring says so, and it imports upstream
 modules inside `main()`. The build puts the records in scope as
 `provenance.<table>`, so the reproducibility section can quote the commit.
 
+In an embedded subfolder, run `00_import.py --source ..` from a clean parent
+analysis commit (after committing any parent `.gitignore` updates) before
+committing edits inside the subfolder. Tracked edits inside the subfolder flip
+`source_dirty` to `true`, and later commits advance `HEAD` past the snapshot
+commit recorded in `provenance.<table>`.
+
+When an upstream repository contains restricted or proprietary subsets, export
+strictly aggregate summaries in `00_import.py` and pair it with a regression
+test in `tests/` asserting that zero restricted identifiers or raw records
+appear in `data/`, `results/`, or `dist/`.
+
 ## Numbers
 
-The prose and `reference.yaml` pass through Jinja with the results in scope,
-and every analysis-derived number is an expression:
+The prose and text fields of `reference.yaml` pass through Jinja with the
+results in scope, and every analysis-derived number is written as a plain
+Jinja expression (not wrapped in backticks):
 
 ```markdown
-The rank correlation is {{ cal.rho | f2 }} across {{ cal.n | thousands }} compounds.
+The rank correlation is {{ cal.rho | f2 }} across {{ cal.n | thousands }} samples.
 ```
 
 - **Context aliases.** The build script's `RESULTS` table maps each results
@@ -81,7 +115,7 @@ The rank correlation is {{ cal.rho | f2 }} across {{ cal.n | thousands }} compou
   format them identically, with the same filter and precision, so rounding
   does not imply a change.
 - **Comments.** Jinja comments are `<#-- ... --#>`, so heading anchors such as
-  `{#s03}` pass through.
+  `{#s3}` pass through.
 
 Templated results replace a typed fact sheet: the results JSON is the fact
 sheet.
@@ -108,7 +142,7 @@ two can differ slightly.
 |---|---|
 | Page title | `# Title` (also the `<title>`) |
 | Subtitle | `::: subtitle` |
-| Numbered section | `## 03 Title {#s03}`; end sections use `{#reproducibility}`, `{#reference}`, `{#appendix}` |
+| Numbered section | `## 3 Title {#s3}` (or zero-padded `## 03 Title {#s03}`); end sections use `{#reproducibility}`, `{#reference}`, `{#appendix}` |
 | Subsection | `### Title {#id}` |
 | Section rule | `---` |
 | Figure panel | `::: figure NAME [ID] "Title"`, with the body paragraphs as the reading guide |
@@ -125,6 +159,7 @@ two can differ slightly.
 | Equation and symbol tables | `::: reference equations` and `::: reference symbols` |
 | Symbol with a subscript | `` `σ_i` `` in code; only an underscore after a single letter starts a subscript, so `model_sigma` and `run/01_fit.py` render unchanged |
 | Formula linked to its equation | `` `m = f(x_i)`{eq=eq-metric} `` |
+| Literal code without hover lookup | `[`M`]{.no-def}` or `<code class="no-def">` in partials |
 
 Directives nest when the outer fence has more colons (`::::`). Raw HTML in the
 prose is a build error. Interactive controls and swatch legends belong in the
@@ -147,11 +182,14 @@ in a dedicated partial.
 
 Equation sides use a small notation: `{y_i}` is a symbol linked to its
 definition, `_{...}` and `^{...}` are a subscript and a superscript, and
-`frac{A}{B}` is a stacked fraction. The same file renders the tables, the
-legend, and the hover definitions, and the build fails when an equation links
-a symbol with no row, a symbol uses a badge outside the legend, or the legend
-explains a badge nothing uses. Write each value single-quoted on one line, so
-people can edit the file by hand.
+`frac{A}{B}` is a stacked fraction. The build parses YAML first and runs Jinja
+only on prose fields (`label`, `description`, `meaning`, `default`, and
+`sources` text), leaving equation `lhs` and `rhs` strings untouched so nested
+braces such as `frac{{a}}{{b}}` do not collide with Jinja. The same file
+renders the tables, the legend, and the hover definitions, and the build fails
+when an equation links a symbol with no row, a symbol uses a badge outside the
+legend, or the legend explains a badge nothing uses. Write each value
+single-quoted on one line, so people can edit the file by hand.
 
 ## Determinism
 
@@ -173,6 +211,7 @@ Rerunning every step reproduces `dist/` byte for byte;
 | A definition, entity, or equation | `content/reference.yaml` | Rebuild |
 | A number or a figure's data | The analysis step that computes it | Rerun the step, then rebuild |
 | A figure's drawing | `site/js/` or `site/figures/` | Rebuild |
+| Color palette or theme | `site/style.css` (`:root` and theme tokens) | Rebuild |
 | The upstream table | Step 00, under the upstream's interpreter | Rerun the later steps, then rebuild |
 
 ## Migrating a hand-written page

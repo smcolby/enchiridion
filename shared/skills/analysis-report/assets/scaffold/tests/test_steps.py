@@ -89,3 +89,16 @@ def test_import_marks_a_dirty_checkout(upstream, tmp_path):
     record = step.export(upstream, tmp_path / "entities.csv")
 
     assert record["source_dirty"] is True
+
+
+def test_build_step_is_deterministic_and_results_exist():
+    build_step = _load(STEPS[-1])
+    results_dir = RUN.parent / "results"
+    for stem in build_step.RESULTS:
+        assert (results_dir / f"{stem}.json").is_file()
+
+    first = build_step.build()
+    second = build_step.build()
+
+    assert first.startswith("<!doctype html>")
+    assert first == second

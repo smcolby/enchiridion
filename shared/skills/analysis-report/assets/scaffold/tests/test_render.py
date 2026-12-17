@@ -41,10 +41,22 @@ def test_greek_symbol_with_word_subscript():
     assert render.markdown_fragment("`σ_null`") == "<p><code>σ<sub>null</sub></code></p>"
 
 
+def test_subscript_leaves_trailing_superscript_outside_sub():
+    html = render.markdown_fragment("Compare `R_0²` against `R_1²`.")
+
+    assert html == "<p>Compare <code>R<sub>0</sub>²</code> against <code>R<sub>1</sub>²</code>.</p>"
+
+
 def test_step_heading_gets_its_number_badge():
     html = render.markdown_fragment("## 04 The one-flip problem {#s04}")
 
     assert html == '<h2 id="s04"><span class="step-num">04</span> The one-flip problem</h2>'
+
+
+def test_single_digit_step_heading_gets_its_number_badge():
+    html = render.markdown_fragment("## 3 Where each entity falls {#s3}")
+
+    assert html == '<h2 id="s3"><span class="step-num">3</span> Where each entity falls</h2>'
 
 
 def test_entity_span_becomes_a_chip():
@@ -121,20 +133,20 @@ def test_figure_id_defaults_to_the_partial_name():
 
 
 def test_stats_render_one_box_per_item():
-    html = _renderer().render("::: stats\n- Median `σ`: 0.42\n- Compounds: 1,200\n:::")
+    html = _renderer().render("::: stats\n- Median `σ`: 0.42\n- Observations: 1,200\n:::")
 
     assert html == (
         '<div class="stats-row">\n'
         '  <div class="stat-box"><div class="stat-label">Median <code>σ</code></div>'
         '<div class="stat-value">0.42</div></div>\n'
-        '  <div class="stat-box"><div class="stat-label">Compounds</div>'
+        '  <div class="stat-box"><div class="stat-label">Observations</div>'
         '<div class="stat-value">1,200</div></div>\n</div>'
     )
 
 
 def test_stat_without_value_is_an_error():
     with pytest.raises(render.RenderError, match="Label: value"):
-        _renderer().render("::: stats\n- Compounds\n:::")
+        _renderer().render("::: stats\n- Observations\n:::")
 
 
 def test_entity_table_fills_chip_and_description():

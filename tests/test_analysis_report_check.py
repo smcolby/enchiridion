@@ -13,10 +13,10 @@ REPO = Path(__file__).parents[1]
 SKILL = REPO / "shared/skills/analysis-report"
 
 
-def _load_checker() -> types.ModuleType:
-    spec = importlib.util.spec_from_file_location("check_page", SKILL / "scripts/check_page.py")
+def _load_script(name: str) -> types.ModuleType:
+    spec = importlib.util.spec_from_file_location(name, SKILL / f"scripts/{name}.py")
     if spec is None or spec.loader is None:
-        raise ImportError("page checker module not found")
+        raise ImportError(f"script module '{name}' not found")
     module = importlib.util.module_from_spec(spec)
 
     # Register before executing so dataclasses can resolve the module namespace
@@ -25,7 +25,8 @@ def _load_checker() -> types.ModuleType:
     return module
 
 
-checker = _load_checker()
+checker = _load_script("check_page")
+render_checker = _load_script("check_render")
 
 
 def _page(body: str) -> str:
@@ -93,6 +94,30 @@ def test_source_check_skips_fenced_blocks() -> None:
     assert checker.check_source("```\nx = 0.26\n```") == []
 
 
+def test_source_check_skips_jinja_comments() -> None:
+    source = "<#-- threshold 0.50 --#>\n<#--\nmultiline 0.75\n--#>\nPlain text 0.26."
+
+    findings = checker.check_source(source)
+
+    assert [(f.line, f.message) for f in findings] == [
+        (5, "decimal literal '0.26'; template it from the results")
+    ]
+
+
+def test_source_check_warns_on_backtick_wrapped_jinja() -> None:
+    source = (
+        "Plain {{ ex.n }} is fine, but `{{ ex.rho | f2 }}` and `{{ ex.p }}%` warn, "
+        "while `x = {{ ex.n }}` stays."
+    )
+
+    findings = checker.check_source(source)
+
+    assert [f.message for f in findings] == [
+        "backtick-wrapped template `{{ ex.rho | f2 }}`; write Jinja numbers in plain prose",
+        "backtick-wrapped template `{{ ex.p }}%`; write Jinja numbers in plain prose",
+    ]
+
+
 @pytest.mark.parametrize(
     "text", ["a claim — an aside", "range 5–10", "first -- second"], ids=["em", "en", "double"]
 )
@@ -114,6 +139,32 @@ def test_warns_on_banned_word() -> None:
     assert _messages(_page("<p>The model kept its ranking.</p>"), "warning") == [
         "banned word 'kept'"
     ]
+
+
+def test_warns_on_unquantified_intensifier() -> None:
+    html = _page("<p>The error is substantially worse and much larger here.</p>")
+
+    assert _messages(html, "warning") == [
+        "unquantified intensifier 'much larger'; report the number",
+        "unquantified intensifier 'substantially'; report the number",
+    ]
+
+
+def test_warns_on_dense_prose_number_paragraph() -> None:
+    dense = _page("<p>Values are 1, 2, 3, 4, 5, 6, and 7 in one sentence.</p>")
+    roadmap = _page(
+        '<h2 id="s1">Background</h2>'
+        '<h2 id="s2">Setup</h2><p>Covers <a href="#s3">section 3</a>, <a href="#s4">4</a>, '
+        '<a href="#s5">5</a>, <a href="#s6">6</a>, <a href="#s7">7</a>, <a href="#s8">8</a>, '
+        '<a href="#s9">9</a>.</p>'
+        '<h2 id="s3">3</h2><h2 id="s4">4</h2><h2 id="s5">5</h2><h2 id="s6">6</h2>'
+        '<h2 id="s7">7</h2><h2 id="s8">8</h2><h2 id="s9">9</h2>'
+    )
+
+    assert _messages(dense, "warning") == [
+        "paragraph has 7 numbers; move dense values to a figure or table"
+    ]
+    assert _messages(roadmap, "warning") == []
 
 
 @pytest.mark.parametrize(
@@ -149,6 +200,17 @@ def test_allows_setup_roadmap_to_later_sections() -> None:
     assert _messages(html) == []
 
 
+def test_allows_one_indexed_setup_roadmap_and_flags_later_forward_links() -> None:
+    html = _page(
+        '<h2 id="s1">Background</h2>'
+        '<h2 id="s2">Setup</h2><p>See <a href="#s3">3</a> and <a href="#s4">4</a>.</p>'
+        '<h2 id="s3">A</h2><p>See <a href="#s4">4</a>.</p>'
+        '<h2 id="s4">B</h2>'
+    )
+
+    assert _messages(html) == ["forward reference to '#s4'"]
+
+
 def test_allows_forward_link_to_reference_section() -> None:
     html = _page('<h2 id="s02">A</h2><p><a href="#reference">07</a></p><h2 id="reference">R</h2>')
 
@@ -178,6 +240,42 @@ def test_counts_squared_symbol_as_use() -> None:
     )
 
     assert _messages(html) == []
+
+
+def test_matches_explicit_squared_symbol_keys() -> None:
+    html = _page(
+        "<p><code>R²</code>, <code>ΔR²</code>, and <code>R<sub>0</sub>²</code></p>"
+        '<table class="symtable">'
+        '<tr data-sym="R²"><td><code>R²</code></td><td>fit</td></tr>'
+        '<tr data-sym="ΔR²"><td><code>ΔR²</code></td><td>gain</td></tr>'
+        '<tr data-sym="R_0²"><td><code>R<sub>0</sub>²</code></td><td>baseline</td></tr>'
+        "</table>"
+    )
+
+    assert _messages(html) == []
+
+
+def test_flags_explicit_squared_key_when_only_bare_symbol_appears() -> None:
+    html = _page(
+        '<p><code>R</code></p><table class="symtable">'
+        '<tr data-sym="R²"><td><code>R²</code></td><td>fit</td></tr></table>'
+    )
+
+    assert _messages(html) == [
+        "symbol 'R' has no row in the symbol table",
+        "symbol row 'R²' is not used",
+    ]
+
+
+def test_warns_on_undefined_standalone_symbol_only_when_symtable_exists() -> None:
+    with_table = _page(
+        '<p><code>x</code> and <code>ȳ</code> and <code class="no-def">z</code></p>'
+        '<table class="symtable"><tr data-sym="x"><td><code>x</code></td><td>v</td></tr></table>'
+    )
+    without_table = _page("<p><code>x</code> and <code>ȳ</code></p>")
+
+    assert _messages(with_table) == ["symbol 'ȳ' has no row in the symbol table"]
+    assert _messages(without_table) == []
 
 
 def test_flags_canvas_without_label() -> None:
@@ -229,3 +327,45 @@ def test_main_exits_nonzero_only_on_errors(tmp_path: Path) -> None:
 
     assert checker.main([str(warn_only)]) == 0
     assert checker.main([str(warn_only), "--strict"]) == 1
+
+
+def test_check_render_instruments_theme_and_narrow_css() -> None:
+    raw = (
+        '<!doctype html><html lang="en"><head><title>T</title></head>'
+        '<body><div class="page"></div></body></html>'
+    )
+
+    out = render_checker.instrument_html(raw, theme="light", narrow_width=360)
+
+    assert 'data-theme="light"' in out
+    assert "max-width:360px!important" in out
+    assert "__renderErrors" in out
+    assert "__RENDER_REPORT__" in out
+
+
+def test_check_render_parses_and_evaluates_reports() -> None:
+    payload = (
+        "{&quot;errors&quot;:[],&quot;scrollWidth&quot;:360,&quot;clientWidth&quot;:360,"
+        "&quot;docScrollWidth&quot;:500,&quot;innerWidth&quot;:500,"
+        "&quot;canvases&quot;:[{&quot;id&quot;:&quot;fig-a&quot;,&quot;width&quot;:600,"
+        "&quot;height&quot;:280,&quot;pts&quot;:0}]}"
+    )
+    dom = f'<html><body><pre id="__RENDER_REPORT__">{payload}</pre></body></html>'
+    report = render_checker.parse_report(dom)
+    narrow_view = render_checker.ViewSpec("narrow", "dark", "600,1400", narrow_width=360)
+
+    assert render_checker.evaluate_report(narrow_view, report) == []
+
+    bad = {
+        "errors": ["ReferenceError: x"],
+        "scrollWidth": 420,
+        "clientWidth": 360,
+        "docScrollWidth": 900,
+        "innerWidth": 900,
+        "canvases": [{"id": "fig-b", "width": 0, "height": 280, "pts": 0}],
+    }
+    failures = render_checker.evaluate_report(narrow_view, bad)
+    assert len(failures) == 3
+    assert any("JS error" in msg for msg in failures)
+    assert any("horizontal overflow" in msg for msg in failures)
+    assert any("zero drawn dimensions" in msg for msg in failures)

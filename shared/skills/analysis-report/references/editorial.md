@@ -8,7 +8,7 @@ the minimum.
 ## Narrative
 
 - Write for a linear reader. Do not refer forward to later analysis ("section
-  04 checks", "below", "the next subsection"). Links back to earlier sections
+  4 checks", "below", "the next subsection"). Links back to earlier sections
   are fine, and the setup roadmap may link forward to whole sections.
 - Introduce each quantity where it is first used, with its symbol and hover
   code.
@@ -22,15 +22,20 @@ the minimum.
 
 ## Numbers
 
-- Every number comes from the analysis repository's scripts. When results are
-  averaged over replicates (seeds, folds, runs), say so once in the setup and
-  report the averages.
+- Every number comes from the analysis repository's scripts. Write Jinja
+  numbers in plain prose (not wrapped in backticks); reserve inline code spans
+  for defined symbols, equations, file paths, and identifiers. When results
+  are averaged over replicates (seeds, folds, runs), say so once in the setup
+  and report the averages.
 - The figures show the values. In text, group results by outcome ("A and B are
   inside the range, C is below it") and give a number only when a sentence
   needs it, one or two per paragraph at most.
 - Do not write back-to-back lists of numbers.
-- Report counts plainly ("4 of 9 endpoints"); when a case is borderline, say so
+- Report counts plainly ("4 of 9 groups"); when a case is borderline, say so
   ("four, plus one borderline").
+- Use identical symbol spelling across prose, figure titles, legends, and
+  tooltips, formatting subscripts and superscripts with HTML `<sub>`/`<sup>`
+  in legends and tooltips rather than ASCII `n_test` or `log10`.
 
 ## Figures
 
@@ -42,8 +47,13 @@ the minimum.
 
 ## Results and verdicts
 
-- A result paragraph states what the figure shows, grouped by outcome, and
-  stops. It does not restate the setup.
+- In diagnostic mode, a result paragraph states what the figure shows, grouped
+  by outcome, and stops without restating the setup. In expositional mode,
+  prose after a figure may span multiple paragraphs when explaining a
+  multi-part design or empirical pattern.
+- The verdict rules apply strictly to diagnostic mode (and diagnostic
+  subsections in a mixed page). Expositional posts use plain empirical
+  summaries and do not invent verdicts.
 - A verdict answers a yes or no question: does a candidate cause account for
   an earlier result? Only a tested explanation ends in one, and each ends in
   exactly one: Rejected, Partial, or Accepted.
@@ -57,7 +67,7 @@ the minimum.
 ## Mechanics
 
 - Chips (`.tag`) mark an entity at its first mention in each paragraph only.
-- Links to sections are clickable: `[section 02](#s02)`.
+- Links to sections are clickable: `[section 3](#s3)`.
 - No em dashes, en dashes, or double hyphens in prose. Write ranges as `5-10`
   or "5 to 10".
 - Avoid the filler words the `writing-conventions` rule lists, including
