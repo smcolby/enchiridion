@@ -9,7 +9,7 @@
             },
             "models": [
                 {
-                    "id": "qwen3.8-27b-iq4xs",
+                    "id": "muse-glimmer-1.5-30b-int4",
                     "input": ["text", "image"],
                     "contextWindow": 262144,
                     "reasoning": true,
@@ -18,59 +18,8 @@
                         "supportsReasoningEffort": true
                     },
                     "thinkingLevelMap": {
-                        "off": "none",
-                        "minimal": null,
-                        "low": "low",
-                        "medium": "medium",
-                        "high": null,
-                        "xhigh": "xhigh"
-                    }
-                },
-                {
-                    "id": "swift-qwen3.8-27b-iq4xs",
-                    "contextWindow": 262144,
-                    "reasoning": true,
-                    "compat": {
-                        "thinkingFormat": "openai",
-                        "supportsReasoningEffort": true
-                    },
-                    "thinkingLevelMap": {
-                        "off": "none",
-                        "minimal": null,
-                        "low": "low",
-                        "medium": "medium",
-                        "high": null,
-                        "xhigh": "xhigh"
-                    }
-                },
-                {
-                    "id": "gemma4-31b-iq4xs",
-                    "contextWindow": 163840,
-                    "reasoning": true,
-                    "compat": {
-                        "thinkingFormat": "openai",
-                        "supportsReasoningEffort": true
-                    },
-                    "thinkingLevelMap": {
-                        "off": "none",
-                        "minimal": null,
-                        "low": null,
-                        "medium": null,
-                        "high": "high",
-                        "xhigh": null
-                    }
-                },
-                {
-                    "id": "muse-glimmer-30b-q4",
-                    "contextWindow": 262144,
-                    "reasoning": true,
-                    "compat": {
-                        "thinkingFormat": "openai",
-                        "supportsReasoningEffort": true
-                    },
-                    "thinkingLevelMap": {
                         "off": null,
-                        "minimal": "minimal",
+                        "minimal": null,
                         "low": "low",
                         "medium": "medium",
                         "high": "high",
