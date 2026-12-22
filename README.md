@@ -154,11 +154,11 @@ python -m enchiridion bootstrap   # also initializes vendored submodules
 python -m pre_commit install --hook-type pre-commit --hook-type commit-msg
 ```
 
-Third-party tools are wired per-harness natively after bootstrap:
+Third-party tools require their external binary or repository on the machine. Bootstrap wires the Rust Token Killer (RTK) hook configs unconditionally across all four installed harnesses, and the Antigravity, pi, and Copilot wrappers fail open when `rtk` is absent. Install `wiki-ops` per machine:
 
 | Tool | Claude Code | pi | Copilot | Antigravity |
 |---|---|---|---|---|
-| RTK | already wired via `settings.json` hook | install pi extension | configure hook | configure `hooks.json` |
+| RTK | wired via `~/.claude/settings.json` (`rtk hook claude`) | wired via `~/.pi/agent/extensions/rtk.ts` | wired via `~/.copilot/hooks/rtk-rewrite.json` (`rtk-rewrite.sh`) | wired via `~/.gemini/config/hooks.json` (`rtk-rewrite.sh`) |
 | wiki-ops | Clone llm-wiki anywhere, run `./tools/install.sh` once to wire the health-check hook, then work within it directly (`AGENTS.md` provides context) | Clone and work within it directly | Clone and work within it directly | Clone and work within it directly |
 
 Never committed: API keys and `auth.json` files, `~/.claude.json` (harness-managed, may hold tokens), pi sandbox installs and session data, `harnesses/_deprecated/`.

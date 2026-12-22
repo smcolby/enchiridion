@@ -41,6 +41,7 @@ skill_dir = "~/.pi/agent/skills"
 symlinks = [
     ["harnesses/pi/AGENTS.md", "~/.pi/agent/AGENTS.md"],
     ["harnesses/pi/models.json", "~/.pi/agent/models.json"],
+    ["harnesses/pi/extensions/rtk.ts", "~/.pi/agent/extensions/rtk.ts"],
 ]
 generated = [
     ["harnesses/pi/settings.json", "~/.pi/agent/settings.json"],
@@ -83,6 +84,8 @@ symlinks = [
     ["harnesses/copilot/copilot-instructions.md", "~/.github/copilot-instructions.md"],
     ["harnesses/copilot/settings.json", "~/.copilot/settings.json"],
     ["harnesses/copilot/agents", "~/.copilot/agents"],
+    ["harnesses/copilot/hooks/rtk-rewrite.json", "~/.copilot/hooks/rtk-rewrite.json"],
+    ["harnesses/copilot/hooks/rtk-rewrite.sh", "~/.copilot/hooks/rtk-rewrite.sh"],
 ]
 generated = []
 
@@ -103,6 +106,8 @@ symlinks = [
     ["harnesses/antigravity/AGENTS.md", "~/.gemini/config/AGENTS.md"],
     ["harnesses/antigravity/statusline.sh", "~/.gemini/antigravity-cli/statusline.sh"],
     ["harnesses/antigravity/agents", "~/.gemini/config/agents"],
+    ["harnesses/antigravity/hooks.json", "~/.gemini/config/hooks.json"],
+    ["harnesses/antigravity/hooks/rtk-rewrite.sh", "~/.gemini/config/hooks/rtk-rewrite.sh"],
 ]
 generated = [
     ["harnesses/antigravity/settings.json", "~/.gemini/antigravity-cli/settings.json"],

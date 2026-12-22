@@ -138,7 +138,7 @@ A deployment worktree or copied release directory adds a second synchronization 
 
 ## Third-party tools
 
-Hooks, Model Context Protocol servers, plugins, and external tool installations remain under each harness's native configuration system. The catalog manages its own content and wiring rather than becoming a general package manager.
+External tool binaries, Model Context Protocol servers, plugins, and machine-local configs remain under each harness's native configuration system. Thin cross-harness hook or extension wrappers (such as RTK command-rewriting hooks) may be tracked under `harnesses/` and linked by `bootstrap`, provided they fail open when the external binary is absent. The catalog manages its content and wiring rather than acting as a general package manager.
 
 Guidance for using an external tool may still belong in the catalog. Keep that guidance in a requested task rule so it loads only when the tool is relevant.
 
