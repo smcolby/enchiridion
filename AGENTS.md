@@ -13,7 +13,7 @@ A shared block is byte-for-byte identical in every harness that includes it. `py
 
 ## How to change things
 
-Every change ends with `python -m enchiridion verify` clean, then a commit. Symlinks make source edits live. Edit files in `shared/` or `harnesses/` instead of their managed live paths. Third-party hook, MCP, and extension configs live outside the repo and are edited directly.
+Every change ends with `python -m enchiridion verify` clean, then a commit. Symlinks make source edits live. Edit files in `shared/` or `harnesses/` instead of their managed live paths. Cross-harness tool hooks tracked in `harnesses/` (such as RTK) deploy through bootstrap symlinks and fail open when their external binary is absent. Machine-local MCP, plugin, and harness-owned configs live outside the repo and are edited directly.
 
 - **Universal behavior** (doctrine): edit `shared/blocks/<topic>.md`, then run `python -m enchiridion sync --apply`. Doctrine has a hard token ceiling. Net additions need a demotion candidate.
 - **A coding rule**: edit `shared/rules/<axis>/<name>.md`, then run `python -m enchiridion sync --rules --apply`. Rule frontmatter carries name, description, tier, scope, and stack metadata. Prefer the `catalog-ingest` skill for external content.

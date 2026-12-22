@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./hooks/rtk-rewrite.sh",
+            "command": "~/.gemini/config/hooks/rtk-rewrite.sh",
             "timeout": 5
           }
         ]

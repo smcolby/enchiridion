@@ -8,8 +8,10 @@ if [ "${RTK_DISABLED:-0}" = "1" ]; then
   exit 0
 fi
 
-# Append common user-local install directories for non-interactive hook shells
-export PATH="$PATH:$HOME/.local/bin:$HOME/.cargo/bin"
+# Append common user-local install directories when HOME is available
+if [ -n "${HOME:-}" ]; then
+  export PATH="${PATH:+${PATH}:}$HOME/.local/bin:$HOME/.cargo/bin"
+fi
 
 # Fail open when jq or rtk is unavailable
 if ! command -v jq >/dev/null 2>&1 || ! command -v rtk >/dev/null 2>&1; then
@@ -17,16 +19,23 @@ if ! command -v jq >/dev/null 2>&1 || ! command -v rtk >/dev/null 2>&1; then
   exit 0
 fi
 
-# Read the PreToolUse payload and extract CommandLine
+# Read the PreToolUse payload and extract a string CommandLine
 input=$(cat)
-cmd=$(printf '%s' "$input" | jq -r 'if type == "object" then (.toolCall.args.CommandLine // empty) else empty end' 2>/dev/null) || {
+cmd=$(
+  printf '%s' "$input" | jq -r '
+    if type == "object" then
+      (.toolCall | objects | .args | objects | .CommandLine | strings) // empty
+    else
+      empty
+    end
+  ' 2>/dev/null
+) || {
   echo '{}'
   exit 0
 }
 
-# Skip empty, whitespace-only, or already-prefixed commands
-trimmed=$(printf '%s' "$cmd" | sed 's/^[[:space:]]*//')
-if [ -z "$trimmed" ] || [[ "$trimmed" == rtk\ * ]] || [ "$trimmed" = "rtk" ]; then
+# Skip empty, whitespace-only, or already-prefixed rtk commands
+if [[ "$cmd" =~ ^[[:space:]]*$ ]] || [[ "$cmd" =~ ^[[:space:]]*rtk([[:space:]]|$) ]]; then
   echo '{}'
   exit 0
 fi
@@ -35,7 +44,7 @@ fi
 rc=0
 rewritten=$(rtk rewrite -- "$cmd" 2>/dev/null) || rc=$?
 
-# Pass through unsupported commands or unexpected failures
+# Pass through unsupported commands, deny rules (exit 2), or unexpected failures
 if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
   echo '{}'
   exit 0

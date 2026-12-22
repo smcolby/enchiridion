@@ -85,6 +85,7 @@ symlinks = [
     ["harnesses/copilot/settings.json", "~/.copilot/settings.json"],
     ["harnesses/copilot/agents", "~/.copilot/agents"],
     ["harnesses/copilot/hooks/rtk-rewrite.json", "~/.copilot/hooks/rtk-rewrite.json"],
+    ["harnesses/copilot/hooks/rtk-rewrite.sh", "~/.copilot/hooks/rtk-rewrite.sh"],
 ]
 generated = []
 

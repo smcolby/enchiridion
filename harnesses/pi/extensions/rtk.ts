@@ -4,6 +4,7 @@
 // Exit code contract for `rtk rewrite`:
 //   0 + stdout  Rewrite found, mutate command
 //   1           No RTK equivalent, pass through unchanged
+//   2           Deny rule matched, pass through unchanged
 //   3 + stdout  Advisory rewrite, mutate command
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
@@ -35,21 +36,32 @@ async function rewriteCommand(
 }
 
 export default async function (pi: ExtensionAPI) {
-  // Probe the installed rtk binary at load time and disable when missing
-  const ver = await pi.exec("rtk", ["--version"], { timeout: REWRITE_TIMEOUT_MS })
-  if (ver.code !== 0) {
+  // Probe the installed rtk binary at load time and disable when missing or timed out
+  let ver
+  try {
+    ver = await pi.exec("rtk", ["--version"], { timeout: REWRITE_TIMEOUT_MS })
+  } catch {
     console.warn("[rtk] rtk binary not found in PATH; extension disabled")
     return
   }
+  if (ver.killed || ver.code !== 0) {
+    console.warn("[rtk] rtk version probe failed; extension disabled")
+    return
+  }
 
-  // Disable when rtk predates 0.23.0, which introduced `rtk rewrite`
-  const parsed = parseSemver(ver.stdout.replace(/^rtk\s+/, ""))
-  if (parsed) {
-    const [major, minor] = parsed
-    if (major === 0 && minor < MIN_SUPPORTED_RTK_MINOR) {
-      console.warn(`[rtk] rtk ${ver.stdout.trim()} is too old (need >= 0.23.0); extension disabled`)
-      return
-    }
+  // Require an rtk semver banner and version >= 0.23.0 (when `rtk rewrite` was added)
+  const trimmedVersion = ver.stdout.trim()
+  const parsed = /^rtk\s+/i.test(trimmedVersion)
+    ? parseSemver(trimmedVersion.replace(/^rtk\s+/i, ""))
+    : null
+  if (!parsed) {
+    console.warn(`[rtk] unexpected rtk --version output (${trimmedVersion}); extension disabled`)
+    return
+  }
+  const [major, minor] = parsed
+  if (major === 0 && minor < MIN_SUPPORTED_RTK_MINOR) {
+    console.warn(`[rtk] rtk ${trimmedVersion} is too old (need >= 0.23.0); extension disabled`)
+    return
   }
 
   pi.on("tool_call", async (event, ctx) => {
@@ -59,16 +71,17 @@ export default async function (pi: ExtensionAPI) {
       const cmd = event.input.command
       if (typeof cmd !== "string" || cmd.trim() === "") return
 
-      if (cmd.startsWith("rtk ")) return
+      if (/^\s*rtk(?:\s|$)/.test(cmd)) return
       if (process.env.RTK_DISABLED === "1") return
 
       // Delegate command rewriting to rtk
       const rewritten = await rewriteCommand(pi, cmd, ctx.signal)
-      if (rewritten && rewritten !== cmd) {
+      if (rewritten && rewritten !== cmd.trim()) {
         event.input.command = rewritten
       }
-    } catch (err) {
-      // Fail open on unexpected errors so shell commands still run
+    }
+    // Fail open on unexpected errors so shell commands still run
+    catch (err) {
       console.warn("[rtk] unexpected error in tool_call handler; passing through command", err)
       return
     }
