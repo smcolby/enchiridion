@@ -11,7 +11,7 @@
                 {
                     "id": "muse-glimmer-1.5-30b-superquant",
                     "input": ["text", "image"],
-                    "contextWindow": 262144,
+                    "contextWindow": 524288,
                     "reasoning": true,
                     "compat": {
                         "thinkingFormat": "openai",
@@ -30,7 +30,7 @@
                 {
                     "id": "muse-glimmer-1.5-30b-iq6r",
                     "input": ["text", "image"],
-                    "contextWindow": 262144,
+                    "contextWindow": 524288,
                     "reasoning": true,
                     "compat": {
                         "thinkingFormat": "openai",
@@ -49,7 +49,7 @@
                 {
                     "id": "nemochonk-nano-95b-a7b-mxfp4_moe",
                     "input": ["text", "image"],
-                    "contextWindow": 262144,
+                    "contextWindow": 524288,
                     "reasoning": true,
                     "compat": {
                         "thinkingFormat": "openai",
