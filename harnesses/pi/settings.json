@@ -1,6 +1,6 @@
 {
   "defaultProvider": "loki",
-  "defaultModel": "muse-glimmer-1.5-30b-int4",
+  "defaultModel": "muse-glimmer-1.5-30b-superquant",
   "defaultThinkingLevel": "xhigh",
   "compaction": {
     "enabled": true,
