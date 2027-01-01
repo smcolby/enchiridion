@@ -43,6 +43,7 @@ symlinks = [
     ["harnesses/pi/models.json", "~/.pi/agent/models.json"],
     ["harnesses/pi/agents", "~/.pi/agent/agents"],
     ["harnesses/pi/extensions/rtk.ts", "~/.pi/agent/extensions/rtk.ts"],
+    ["harnesses/pi/extensions/wiki-ops.ts", "~/.pi/agent/extensions/wiki-ops.ts"],
 ]
 generated = [
     ["harnesses/pi/settings.json", "~/.pi/agent/settings.json"],
