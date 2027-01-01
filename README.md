@@ -159,6 +159,6 @@ Third-party tools require their external binary or repository on the machine. Bo
 | Tool | Claude Code | pi | Copilot | Antigravity |
 |---|---|---|---|---|
 | RTK | wired via `~/.claude/settings.json` (`rtk hook claude`) | wired via `~/.pi/agent/extensions/rtk.ts` | wired via `~/.copilot/hooks/rtk-rewrite.json` (`rtk-rewrite.sh`) | wired via `~/.gemini/config/hooks.json` (`rtk-rewrite.sh`) |
-| wiki-ops | Clone llm-wiki anywhere, run `./tools/install.sh` once to wire the health-check hook, then work within it directly (`AGENTS.md` provides context) | Clone and work within it directly | Clone and work within it directly | Clone and work within it directly |
+| wiki-ops | Clone llm-wiki anywhere, run `./tools/install.sh` once to wire the health-check hook, then work within it directly (`AGENTS.md` provides context) | Clone and work within it directly; `~/.pi/agent/extensions/wiki-ops.ts` runs `tools/health-check.sh` on `agent_end` inside wiki repos | Clone and work within it directly | Clone and work within it directly |
 
 Never committed: API keys and `auth.json` files, `~/.claude.json` (harness-managed, may hold tokens), pi sandbox installs and session data, `harnesses/_deprecated/`.
