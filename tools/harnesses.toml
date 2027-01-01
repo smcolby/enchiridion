@@ -41,6 +41,7 @@ skill_dir = "~/.pi/agent/skills"
 symlinks = [
     ["harnesses/pi/AGENTS.md", "~/.pi/agent/AGENTS.md"],
     ["harnesses/pi/models.json", "~/.pi/agent/models.json"],
+    ["harnesses/pi/agents", "~/.pi/agent/agents"],
     ["harnesses/pi/extensions/rtk.ts", "~/.pi/agent/extensions/rtk.ts"],
 ]
 generated = [
@@ -50,8 +51,18 @@ generated = [
 [harnesses.pi.agents]
 filename_suffix = ".md"
 
-# Render only the frontmatter fields supported by pi
-include_fields = ["description"]
+# Render frontmatter required by pi-subagents while inheriting the session model,
+# global doctrine, project AGENTS.md, and wired skills
+include_fields = [
+    "name",
+    "description",
+    "inheritProjectContext",
+    "inheritGlobalContext",
+    "inheritSkills",
+]
+inheritProjectContext = true
+inheritGlobalContext = true
+inheritSkills = true
 
 [harnesses.claude-code]
 root = "~/.claude"

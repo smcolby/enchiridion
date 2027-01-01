@@ -48,7 +48,13 @@ def test_agent_plan_renders_exact_harness_variants(
 
     assert drift == len(sync.registry.agent_configs())
     assert all(plan.diagnostics[0].status is Status.ERROR for plan in plans)
-    assert (harnesses / "pi/agents/reviewer.md").is_file()
+    pi_agent = harnesses / "pi/agents/reviewer.md"
+    assert pi_agent.is_file()
+    pi_text = pi_agent.read_text()
+    assert "name: Reviewer\n" in pi_text
+    assert "inheritProjectContext: true\n" in pi_text
+    assert "inheritGlobalContext: true\n" in pi_text
+    assert "inheritSkills: true\n" in pi_text
     assert (harnesses / "claude-code/agents/reviewer.md").is_file()
     assert (harnesses / "copilot/agents/reviewer.agent.md").is_file()
     antigravity_agent = harnesses / "antigravity/agents/reviewer.md"

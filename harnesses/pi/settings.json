@@ -15,6 +15,7 @@
   ],
   "packages": [
     "npm:@ollama/pi-web-search",
+    "npm:pi-subagents",
     "git:github.com/smcolby/pi-powerline-footer"
   ]
 }
