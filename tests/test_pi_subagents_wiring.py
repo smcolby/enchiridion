@@ -25,11 +25,13 @@ def test_pi_registry_wires_agents_directory_symlink() -> None:
     assert PI_AGENTS_DIR.is_dir()
 
 
-def test_pi_settings_registers_pi_subagents_package_and_prompts() -> None:
+def test_pi_settings_registers_pi_subagents_package_prompts_and_rtk() -> None:
     settings = json.loads(PI_SETTINGS_JSON.read_text())
 
     assert "npm:pi-subagents" in settings["packages"]
     assert "__REPO__/harnesses/pi/agents" in settings["prompts"]
+    assert "./extensions/rtk.ts" in settings["subagents"]["defaultSubagentOnlyExtensions"]
+    assert (REPO / "harnesses/pi/extensions/rtk.ts").is_file()
 
 
 def test_pi_rendered_agents_match_canonical_agent_count() -> None:

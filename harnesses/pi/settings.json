@@ -13,6 +13,11 @@
   "prompts": [
     "__REPO__/harnesses/pi/agents"
   ],
+  "subagents": {
+    "defaultSubagentOnlyExtensions": [
+      "./extensions/rtk.ts"
+    ]
+  },
   "packages": [
     "npm:@ollama/pi-web-search",
     "npm:pi-subagents",
