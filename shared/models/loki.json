@@ -64,6 +64,25 @@
                         "xhigh": "xhigh"
                     },
                     "maxTokens": 65536
+                },
+                {
+                    "id": "swift-1.5-qwen3.8-flash-next-iq3_s_g8",
+                    "input": ["text", "image"],
+                    "contextWindow": 262144,
+                    "reasoning": true,
+                    "compat": {
+                        "thinkingFormat": "openai",
+                        "supportsReasoningEffort": true
+                    },
+                    "thinkingLevelMap": {
+                        "off": "none",
+                        "minimal": "minimal",
+                        "low": "low",
+                        "medium": "medium",
+                        "high": "high",
+                        "xhigh": "xhigh"
+                    },
+                    "maxTokens": 65536
                 }
             ]
         }
