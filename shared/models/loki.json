@@ -9,9 +9,9 @@
             },
             "models": [
                 {
-                    "id": "muse-glimmer-1.5-30b-int4",
+                    "id": "muse-glimmer-1.5-30b-superquant",
                     "input": ["text", "image"],
-                    "contextWindow": 262144,
+                    "contextWindow": 524288,
                     "reasoning": true,
                     "compat": {
                         "thinkingFormat": "openai",
@@ -28,8 +28,28 @@
                     "maxTokens": 65536
                 },
                 {
-                    "id": "swift-qwen3.8-flash-next-iq3_xxs",
-                    "contextWindow": 262144,
+                    "id": "muse-glimmer-1.5-30b-iq6r",
+                    "input": ["text", "image"],
+                    "contextWindow": 524288,
+                    "reasoning": true,
+                    "compat": {
+                        "thinkingFormat": "openai",
+                        "supportsReasoningEffort": true
+                    },
+                    "thinkingLevelMap": {
+                        "off": null,
+                        "minimal": null,
+                        "low": "low",
+                        "medium": "medium",
+                        "high": "high",
+                        "xhigh": "xhigh"
+                    },
+                    "maxTokens": 65536
+                },
+                {
+                    "id": "nemochonk-nano-95b-a7b-mxfp4_moe",
+                    "input": ["text", "image"],
+                    "contextWindow": 524288,
                     "reasoning": true,
                     "compat": {
                         "thinkingFormat": "openai",
@@ -37,10 +57,10 @@
                     },
                     "thinkingLevelMap": {
                         "off": "none",
-                        "minimal": null,
+                        "minimal": "minimal",
                         "low": "low",
                         "medium": "medium",
-                        "high": null,
+                        "high": "high",
                         "xhigh": "xhigh"
                     },
                     "maxTokens": 65536
